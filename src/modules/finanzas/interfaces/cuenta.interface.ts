@@ -63,6 +63,23 @@ export interface PagoFinanciero {
   referencia: string | null
   observacion: string | null
   fechaCreacion: string
+  /** Usuario que registró el pago. */
+  usuarioRegistro?: string | null
+}
+
+/** Pago eliminado: se conserva para auditoría. */
+export interface PagoEliminado {
+  id: number
+  fechaPago: string
+  monto: number
+  medioPago: string | null
+  numeroOperacion: string | null
+  referencia: string | null
+  observacion: string | null
+  fechaCreacion: string
+  usuarioRegistro: string | null
+  fechaEliminacion: string | null
+  usuarioEliminacion: string | null
 }
 
 /** Detalle de una cuenta con su historial de pagos y (si aplica) sus cuotas hijas. */
@@ -70,6 +87,11 @@ export interface CuentaFinancieraDetalle extends CuentaFinancieraBase {
   banco: string | null
   cuotas: CuotaHija[]
   pagos: PagoFinanciero[]
+  pagos_eliminados?: PagoEliminado[]
+  nombre_usuario_creacion?: string | null
+  fecha_creacion?: string | null
+  nombre_usuario_modificacion?: string | null
+  fecha_modificacion?: string | null
 }
 
 export interface ResumenCuentas {

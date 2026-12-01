@@ -199,35 +199,106 @@
         <div v-if="!cuenta.pagos.length" class="rounded-lg border border-dashed border-gray-200 py-6 text-center text-sm text-gray-400 dark:border-gray-700 dark:text-gray-500">
           Sin pagos registrados.
         </div>
-        <ul v-else class="divide-y divide-gray-100 dark:divide-gray-800">
-          <li v-for="pago in cuenta.pagos" :key="pago.id" class="flex items-center justify-between gap-3 py-2.5">
-            <div class="min-w-0">
-              <p class="text-sm font-medium text-gray-800 dark:text-white/90">
-                {{ formatCurrency(pago.monto) }}
-                <span class="ml-1 text-xs font-normal text-gray-400 dark:text-gray-500">
+        <div v-else class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table class="w-full min-w-[640px] text-sm">
+            <thead>
+              <tr class="border-b border-gray-100 text-theme-xs text-gray-400 dark:border-gray-800 dark:text-gray-500">
+                <th class="px-3 py-2 text-left font-medium">Fecha pago</th>
+                <th class="px-3 py-2 text-left font-medium">Medio</th>
+                <th class="px-3 py-2 text-left font-medium">N° operación</th>
+                <th class="px-3 py-2 text-right font-medium">Monto</th>
+                <th class="px-3 py-2 text-left font-medium">Registrado por</th>
+                <th v-if="canAnular" class="px-3 py-2 text-right font-medium">Acción</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+              <tr v-for="pago in cuenta.pagos" :key="pago.id" class="align-top">
+                <td class="px-3 py-2 text-gray-700 dark:text-gray-200">
+                  {{ formatListDate(pago.fechaPago) }}
+                </td>
+                <td class="px-3 py-2 text-gray-700 dark:text-gray-200">
                   {{ pago.medioPago || 'Sin medio' }}
-                </span>
-              </p>
-              <p class="text-xs text-gray-400 dark:text-gray-500">
-                {{ formatListDate(pago.fechaPago) }}
-                <span v-if="pago.numeroOperacion"> · Op. {{ pago.numeroOperacion }}</span>
-                <span v-if="pago.referencia"> · {{ pago.referencia }}</span>
-              </p>
-              <p v-if="pago.observacion" class="mt-1 whitespace-pre-wrap text-theme-xs italic text-gray-500 dark:text-gray-400">
-                “{{ pago.observacion }}”
-              </p>
-            </div>
-            <button
-              v-if="canAnular"
-              type="button"
-              class="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-60 dark:text-rose-400 dark:hover:bg-rose-500/10"
-              :disabled="anularMutation.isPending.value"
-              @click="pedirAnular(pago.id, pago.monto)"
-            >
-              Anular
-            </button>
-          </li>
-        </ul>
+                  <p v-if="pago.referencia" class="text-theme-xs text-gray-400 dark:text-gray-500">{{ pago.referencia }}</p>
+                  <p v-if="pago.observacion" class="whitespace-pre-wrap text-theme-xs italic text-gray-500 dark:text-gray-400">
+                    “{{ pago.observacion }}”
+                  </p>
+                </td>
+                <td class="px-3 py-2 text-gray-600 dark:text-gray-300">{{ pago.numeroOperacion || '—' }}</td>
+                <td class="px-3 py-2 text-right font-medium text-emerald-600 dark:text-emerald-400">
+                  {{ formatCurrency(pago.monto) }}
+                </td>
+                <td class="px-3 py-2 text-gray-600 dark:text-gray-300">
+                  {{ pago.usuarioRegistro || '—' }}
+                  <p class="text-theme-xs text-gray-400 dark:text-gray-500">{{ formatDateTime(pago.fechaCreacion) }}</p>
+                </td>
+                <td v-if="canAnular" class="px-3 py-2 text-right">
+                  <button
+                    type="button"
+                    title="Eliminar este pago (la cuenta sigue vigente)"
+                    class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-60 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                    :disabled="anularMutation.isPending.value"
+                    @click="pedirAnular(pago.id, pago.monto)"
+                  >
+                    <AppIcon :name="ICONS.trash" :size="14" />
+                    Eliminar
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagos eliminados: quedan a la vista para auditoría -->
+        <div v-if="pagosEliminados.length" class="mt-4">
+          <h4 class="mb-2 text-sm font-semibold text-gray-800 dark:text-white/90">
+            Pagos eliminados
+          </h4>
+          <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+            <table class="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr class="border-b border-gray-100 text-theme-xs text-gray-400 dark:border-gray-800 dark:text-gray-500">
+                  <th class="px-3 py-2 text-left font-medium">Fecha pago</th>
+                  <th class="px-3 py-2 text-left font-medium">Medio / N° op.</th>
+                  <th class="px-3 py-2 text-right font-medium">Monto</th>
+                  <th class="px-3 py-2 text-left font-medium">Registrado por</th>
+                  <th class="px-3 py-2 text-left font-medium">Eliminado por</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100 text-gray-500 dark:divide-gray-800 dark:text-gray-400">
+                <tr v-for="pago in pagosEliminados" :key="pago.id" class="align-top">
+                  <td class="px-3 py-2">{{ formatListDate(pago.fechaPago) }}</td>
+                  <td class="px-3 py-2">
+                    {{ pago.medioPago || 'Sin medio' }}
+                    <span v-if="pago.numeroOperacion"> · {{ pago.numeroOperacion }}</span>
+                  </td>
+                  <td class="px-3 py-2 text-right line-through">{{ formatCurrency(pago.monto) }}</td>
+                  <td class="px-3 py-2">
+                    {{ pago.usuarioRegistro || '—' }}
+                    <p class="text-theme-xs">{{ formatDateTime(pago.fechaCreacion) }}</p>
+                  </td>
+                  <td class="px-3 py-2">
+                    {{ pago.usuarioEliminacion || '—' }}
+                    <p class="text-theme-xs">{{ formatDateTime(pago.fechaEliminacion) }}</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auditoría -->
+      <div class="rounded-xl border border-gray-200 p-3 dark:border-gray-800">
+        <h4 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white/90">
+          <AppIcon :name="ICONS.userCircle" :size="16" />
+          Auditoría
+        </h4>
+        <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div v-for="item in auditoria" :key="item.label">
+            <dt class="text-xs text-gray-400 dark:text-gray-500">{{ item.label }}</dt>
+            <dd class="text-sm text-gray-700 dark:text-gray-300">{{ item.value || '—' }}</dd>
+          </div>
+        </dl>
       </div>
     </div>
 
@@ -250,17 +321,18 @@
   <!-- Confirmación de anular pago -->
   <AppConfirmDialog
     v-model="confirmAnularOpen"
-    title="Anular pago"
+    title="Eliminar pago"
     variant="danger"
-    confirm-label="Sí, anular"
-    loading-label="Anulando..."
+    confirm-label="Sí, eliminar pago"
+    loading-label="Eliminando..."
     :loading="anularMutation.isPending.value"
     @confirm="ejecutarAnular"
   >
     <span>
-      ¿Confirmas anular este pago
+      ¿Confirmas eliminar este pago
       <strong v-if="pagoAAnular">{{ formatCurrency(pagoAAnular.monto) }}</strong>?
-      El saldo de la cuenta se restaurará automáticamente.
+      Solo se elimina el pago: la cuenta sigue vigente y su saldo vuelve a quedar pendiente.
+      Quedará registrado quién lo eliminó.
     </span>
   </AppConfirmDialog>
 </template>
@@ -278,7 +350,7 @@ import type {
   TipoCuenta,
 } from '@/modules/finanzas/interfaces/cuenta.interface'
 import { formatCurrency, tieneSaldoPendiente } from '@/shared/utils/currency'
-import { formatListDate } from '@/shared/utils/date'
+import { formatDateTime, formatListDate } from '@/shared/utils/date'
 import { ICONS } from '@/shared/constants/icons'
 import type { BadgeColor } from '@/shared/interfaces/badge.interface'
 
@@ -303,6 +375,19 @@ const query = useCuentaDetalleQuery(props.tipo, cuentaIdRef)
 const anularMutation = useAnularPagoMutation(props.tipo)
 
 const cuenta = computed(() => query.data.value ?? null)
+
+const pagosEliminados = computed(() => cuenta.value?.pagos_eliminados ?? [])
+
+const auditoria = computed(() => {
+  const c = cuenta.value
+  if (!c) return []
+  return [
+    { label: 'Creado por', value: c.nombre_usuario_creacion ?? null },
+    { label: 'Fecha de creación', value: c.fecha_creacion ? formatDateTime(c.fecha_creacion) : null },
+    { label: 'Modificado por', value: c.nombre_usuario_modificacion ?? null },
+    { label: 'Última modificación', value: c.fecha_modificacion ? formatDateTime(c.fecha_modificacion) : null },
+  ]
+})
 
 const terceroLabel = computed(() => (props.tipo === 'COBRAR' ? 'Cliente' : 'Proveedor'))
 
