@@ -166,6 +166,7 @@
         </span>
         ?
       </p>
+      <EliminarComprobanteAviso :comprobante="comprobanteToDelete" />
 
       <template #footer>
         <button
@@ -226,6 +227,7 @@ import {
   tieneActividadVigente,
 } from '@/modules/operativa/actividades/utils/actividadTipo'
 import ComprobanteAnularModal from '@/modules/ventas/comprobantes/components/ComprobanteAnularModal.vue'
+import EliminarComprobanteAviso from '@/modules/ventas/comprobantes/components/EliminarComprobanteAviso.vue'
 import RegularizarCpeModal from '@/modules/ventas/comprobantes/components/RegularizarCpeModal.vue'
 import ComprobanteValidezModal from '@/modules/ventas/comprobantes/components/ComprobanteValidezModal.vue'
 import ComprobanteCdrModal from '@/modules/ventas/comprobantes/components/ComprobanteCdrModal.vue'

@@ -59,6 +59,10 @@ export interface ComprobanteListItem {
   /** Orden de salida vigente ligada a esta venta (`doc_salida.id_venta`). */
   id_doc_salida?: number | null
   numero_doc_salida?: string | null
+  /** Cuenta por cobrar vigente del comprobante; null = sin crédito activo. */
+  credito_monto?: number | string | null
+  credito_saldo?: number | string | null
+  credito_abonado?: number | string | null
 }
 
 export interface ComprobanteDetalle {

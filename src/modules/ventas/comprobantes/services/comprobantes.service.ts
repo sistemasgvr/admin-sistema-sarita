@@ -168,7 +168,13 @@ export const comprobantesService = {
   },
 
   eliminar(id: number, idUsuarioAuditoria: number) {
-    return apiDelete<{ eliminado: boolean; id: number }>(`/comprobantes/${id}`, {
+    return apiDelete<{
+      eliminado: boolean
+      id: number
+      /** Si venía de una VSD/NV vigente: a qué venta volvió el crédito. */
+      comprobante_origen?: string | null
+      cuentas_devueltas?: number
+    }>(`/comprobantes/${id}`, {
       data: { idUsuarioAuditoria },
     })
   },
