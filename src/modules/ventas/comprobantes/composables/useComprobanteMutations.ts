@@ -127,10 +127,14 @@ export function useDeleteComprobanteMutation() {
   return useMutation({
     mutationFn: ({ id, idUsuarioAuditoria }: { id: number; idUsuarioAuditoria: number }) =>
       comprobantesService.eliminar(id, idUsuarioAuditoria),
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: comprobantesQueryKeys.all })
       void invalidateCajaQueries(queryClient)
-      toastSuccess('Comprobante eliminado correctamente')
+      toastSuccess(
+        result?.comprobante_origen && Number(result.cuentas_devueltas ?? 0) > 0
+          ? `Comprobante eliminado. El crédito sigue activo en ${result.comprobante_origen}`
+          : 'Comprobante eliminado correctamente',
+      )
     },
     onError: (error) => {
       toastApiError(error, 'No se pudo eliminar el comprobante')

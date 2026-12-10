@@ -119,6 +119,7 @@
         </span>
         ?
       </p>
+      <EliminarComprobanteAviso :comprobante="comprobanteToDelete" />
 
       <template #footer>
         <button
@@ -154,6 +155,7 @@ import {
 import { useDeleteComprobanteMutation } from '@/modules/ventas/comprobantes/composables/useComprobanteMutations'
 import { useCrearDesdeVentaMutation } from '@/modules/documentos-salida/composables/useDocumentoSalidaMutations'
 import ComprobanteDetailModal from '@/modules/ventas/comprobantes/components/ComprobanteDetailModal.vue'
+import EliminarComprobanteAviso from '@/modules/ventas/comprobantes/components/EliminarComprobanteAviso.vue'
 import ComprobanteEditModal from '@/modules/ventas/comprobantes/components/ComprobanteEditModal.vue'
 import EmitirFacturaBoletaModal from '@/modules/ventas/comprobantes/components/EmitirFacturaBoletaModal.vue'
 import type { CodigoTipoComprobanteSunat } from '@/modules/ventas/comprobantes/utils/serieComprobante'

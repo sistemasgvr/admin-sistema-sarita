@@ -116,10 +116,10 @@ export function useAnularPagoMutation(tipo: TipoCuenta) {
       finanzasService.anularPago(tipo, idPago, idUsuarioAuditoria),
     onSuccess: () => {
       invalidate()
-      toastSuccess('Pago anulado correctamente')
+      toastSuccess('Pago eliminado. El saldo de la cuenta volvió a quedar pendiente')
     },
     onError: (error) => {
-      toastApiError(error, 'No se pudo anular el pago')
+      toastApiError(error, 'No se pudo eliminar el pago')
     },
   })
 }
