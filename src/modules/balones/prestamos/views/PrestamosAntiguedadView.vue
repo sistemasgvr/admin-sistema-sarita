@@ -176,7 +176,9 @@ import type {
   DynamicFilterValues,
 } from '@/shared/interfaces/dynamic-filter.interface'
 import type { TableColumn } from '@/shared/interfaces/table.interface'
-import { downloadExcel } from '@/shared/utils/exportExcel'
+import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
+import { seccionCruzada } from '@/shared/utils/excelResumen'
+import { prestamosAntiguedadService } from '@/modules/balones/prestamos/services/prestamos-antiguedad.service'
 import { toastApiError } from '@/shared/composables/useToast'
 
 withDefaults(
@@ -509,55 +511,82 @@ watch([pagina, limite], () => {
   syncFilters()
 })
 
+const rangoExcel = (rango: RangoAntiguedadPrestamo) => {
+  if (rango === 'CRITICO_180') return 'Más de 180 días'
+  if (rango === 'SEGUIMIENTO_90_180') return '90 a 180 días'
+  if (rango === 'ATENCION_30_90') return '30 a 90 días'
+  if (rango === 'RECIENTE_0_30') return 'Menos de 30 días'
+  return 'Devuelto'
+}
+
+const capacidadExcel = (r: PrestamoAntiguedadItem) =>
+  r.capacidad != null ? `${r.capacidad}${r.nombre_unidad_medida ? ` ${r.nombre_unidad_medida}` : ''}` : ''
+
+// Exporta todas las páginas con los filtros actuales (no solo la página visible).
 const exportExcelFile = async () => {
   try {
-    await downloadExcel({
-      filename: `prestamos-dias-en-prestamo-${filters.value.rangoDias || 'todos'}`,
-      sheetName: 'Días en préstamo',
-      rows: rows.value,
-      columns: [
-        { key: 'cliente', header: 'Cliente', width: 28, value: (r) => r.nombre_cliente },
-        { key: 'nro', header: 'Nro préstamo', width: 16, value: (r) => r.numero_prestamo },
-        { key: 'codigo', header: 'Código', width: 14, value: (r) => r.codigo_balon },
-        { key: 'serie', header: 'Serie', width: 14, value: (r) => r.numero_serie },
-        { key: 'gas', header: 'Gas', width: 18, value: (r) => r.nombre_producto_gas },
-        {
-          key: 'capacidad',
-          header: 'Capacidad',
-          width: 14,
-          value: (r) =>
-            r.capacidad != null
-              ? `${r.capacidad}${r.nombre_unidad_medida ? ` ${r.nombre_unidad_medida}` : ''}`
-              : '',
-        },
-        { key: 'marca', header: 'Marca', width: 14, value: (r) => r.nombre_marca_cilindro },
-        { key: 'planta', header: 'Planta', width: 18, value: (r) => r.nombre_planta },
-        {
-          key: 'organo',
-          header: 'Órgano',
-          width: 16,
-          value: (r) => (r.organo_inspector_no_aplica ? 'N/A' : r.nombre_organo_inspector),
-        },
-        {
-          key: 'desde',
-          header: 'Desde',
-          width: 12,
-          value: (r) => r.fecha_inicio_prestamo?.slice(0, 10),
-        },
-        { key: 'dias', header: 'Días en préstamo', width: 14, value: (r) => r.dias_en_prestamo },
-        {
-          key: 'rango',
-          header: 'Rango',
-          width: 12,
-          value: (r) => rangoLabel(r.rango_antiguedad),
-        },
-        {
-          key: 'ph',
-          header: 'P.H. próxima',
-          width: 12,
-          value: (r) => formatMonthYear(r.fecha_proxima_prueba_hidrostatica),
-        },
+    await exportarListadoExcel({
+      nombre: 'Cilindros en préstamo por antigüedad',
+      listar: prestamosAntiguedadService.listar,
+      filtros: filters.value,
+      campos: [
+        ['nombre_cliente', 'Cliente'],
+        ['numero_prestamo', 'N° préstamo'],
+        ['codigo_balon', 'Código cilindro'],
+        ['numero_serie', 'N° de serie'],
+        ['nombre_tipo_balon', 'Tipo de cilindro'],
+        ['nombre_producto_gas', 'Gas'],
+        [capacidadExcel, 'Capacidad'],
+        ['nombre_marca_cilindro', 'Marca'],
+        ['nombre_planta', 'Planta'],
+        [(r) => (r.organo_inspector_no_aplica ? 'No aplica' : r.nombre_organo_inspector), 'Órgano inspector'],
+        ['fecha_inicio_prestamo', 'Prestado desde', 'fecha'],
+        ['dias_en_prestamo', 'Días en préstamo', 'numero'],
+        [(r) => rangoExcel(r.rango_antiguedad), 'Antigüedad'],
+        [(r) => formatMonthYear(r.fecha_proxima_prueba_hidrostatica), 'Próxima P.H.'],
       ],
+      resumen: {
+        agrupar: [
+          [(r) => rangoExcel(r.rango_antiguedad), 'Antigüedad'],
+          ['nombre_producto_gas', 'Gas'],
+        ],
+        kpis: (rows) => [
+          {
+            label: 'Más de 180 días',
+            value: rows.filter((r) => r.rango_antiguedad === 'CRITICO_180').length,
+            tono: 'alerta',
+          },
+          {
+            label: '90 a 180 días',
+            value: rows.filter((r) => r.rango_antiguedad === 'SEGUIMIENTO_90_180').length,
+            tono: 'aviso',
+          },
+          {
+            label: 'Promedio de días en préstamo',
+            value: rows.length
+              ? Math.round(rows.reduce((a, r) => a + (Number(r.dias_en_prestamo) || 0), 0) / rows.length)
+              : 0,
+            tono: 'info',
+          },
+        ],
+        secciones: (rows) => [
+          seccionCruzada(rows, {
+            titulo: 'Cilindros por cliente y antigüedad',
+            columna: 'Cliente',
+            fila: (r) => r.nombre_cliente || r.nombre_proveedor,
+            columnaClave: (r) => rangoExcel(r.rango_antiguedad),
+            ordenColumnas: ['Más de 180 días', '90 a 180 días', '30 a 90 días', 'Menos de 30 días', 'Devuelto'],
+            limite: 40,
+          }),
+          seccionCruzada(rows, {
+            titulo: 'Cilindros por tipo y antigüedad',
+            columna: 'Tipo de cilindro',
+            fila: (r) => [r.nombre_tipo_balon || r.nombre_producto_gas, capacidadExcel(r)].filter(Boolean).join(' — '),
+            columnaClave: (r) => rangoExcel(r.rango_antiguedad),
+            ordenColumnas: ['Más de 180 días', '90 a 180 días', '30 a 90 días', 'Menos de 30 días', 'Devuelto'],
+          }),
+        ],
+      },
     })
   } catch (error) {
     toastApiError(error, 'No se pudo exportar el Excel')

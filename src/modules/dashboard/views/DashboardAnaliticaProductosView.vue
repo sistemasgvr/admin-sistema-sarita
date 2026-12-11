@@ -54,7 +54,8 @@
     <section>
       <AppTable
         :columns="columnasVelocidad"
-        :rows="velocidadSalida"
+        :rows="velocidadSalidaPagina"
+        max-height="28rem"
         :loading="velocidadSalidaQuery.isLoading.value"
         :show-actions="false"
         row-key="idProducto"
@@ -80,6 +81,14 @@
           <span v-if="value != null">{{ Number(value).toFixed(2) }}%</span>
           <span v-else class="text-gray-400 dark:text-gray-500">—</span>
         </template>
+
+        <template #footer>
+          <AppPagination
+            v-model:pagina="paginaVelocidad"
+            v-model:limite="limiteVelocidad"
+            :total="totalVelocidad"
+          />
+        </template>
       </AppTable>
     </section>
   </div>
@@ -91,13 +100,14 @@ import { exportarFilasExcel } from '@/shared/utils/exportarListadoExcel'
 import { computed } from 'vue'
 import type { ApexOptions } from 'apexcharts'
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { ApexChart, AppBadge, AppSummaryCards, AppTable } from '@/shared/components'
+import { ApexChart, AppBadge, AppPagination, AppSummaryCards, AppTable } from '@/shared/components'
 import type { SummaryCardItem } from '@/shared/components/ui/AppSummaryCards.vue'
 import type { TableColumn } from '@/shared/interfaces/table.interface'
 import type { BadgeColor } from '@/shared/interfaces/badge.interface'
 import { ICONS } from '@/shared/constants/icons'
 import { PermisoBanderas } from '@/shared/constants/permissions'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
+import { usePaginacionLocal } from '@/shared/composables/usePaginacionLocal'
 import { formatCurrency, formatNumber } from '@/shared/utils/currency'
 import { MONTH_NAMES } from '@/shared/utils/dateRange'
 import FiltrosActivosBadge from '@/modules/dashboard/components/FiltrosActivosBadge.vue'
@@ -207,6 +217,13 @@ const gasesComparativoOptions = computed<ApexOptions>(() => ({
 
 const velocidadSalida = computed(() => velocidadSalidaQuery.data.value?.detalle ?? [])
 
+const {
+  pagina: paginaVelocidad,
+  limite: limiteVelocidad,
+  total: totalVelocidad,
+  filasPagina: velocidadSalidaPagina,
+} = usePaginacionLocal(velocidadSalida, { reiniciarAl: rangoFechasParams })
+
 const columnasVelocidad: TableColumn<(typeof velocidadSalida.value)[number]>[] = [
   { key: 'producto', label: 'Producto' },
   { key: 'categoria', label: 'Categoría' },
@@ -245,5 +262,5 @@ const exportarIndicadores = () => exportarFilasExcel(
   [['indicador', 'Indicador'], ['valor', 'Valor'], ['detalle', 'Detalle']],
 )
 
-const exportarTabla = () => exportarFilasExcel('Rotación de productos del panel', velocidadSalida.value, [['producto', 'Producto'], ['categoria', 'Categoría'], ['stockActual', 'Stock actual', 'numero'], ['nivelRotacion', 'Rotación'], ['margenUnitario', 'Margen unitario', 'numero']])
+const exportarTabla = () => exportarFilasExcel('Rotación de productos del panel', velocidadSalida.value, [['producto', 'Producto'], ['categoria', 'Categoría'], ['stockActual', 'Stock actual', 'numero'], ['nivelRotacion', 'Rotación', 'lista'], ['margenUnitario', 'Margen unitario', 'precio']], { resumen: { agrupar: [['nivelRotacion', 'Rotación'], ['categoria', 'Categoría']] } })
 </script>

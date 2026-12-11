@@ -181,6 +181,14 @@
           :icon="ICONS.mapPin"
           help="De quién es el envase: cliente pide un cliente (no proveedor); planta pide el proveedor. El almacén donde está va en Datos."
         >
+          <div
+            v-if="avisoLiberacionPropietario"
+            role="alert"
+            class="mb-4 flex items-start gap-2 rounded-lg border border-warning-200 bg-warning-50 px-3 py-2.5 text-sm text-warning-800 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-300"
+          >
+            <AppIcon :name="ICONS.alertTriangle" :size="16" class="mt-0.5 shrink-0" />
+            <p>{{ avisoLiberacionPropietario }}</p>
+          </div>
           <div class="grid grid-cols-1 !gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <AppSelect
               v-model="idPropietario"
@@ -445,7 +453,9 @@ import {
   toFirstOfMonthIso,
 } from '@/modules/balones/utils/formatMonthYear'
 import { AppCheckbox, AppDatePicker, AppInput, AppSelect, AppSelectWithCreate, AppTextarea } from '@/shared/components'
+import AppIcon from '@/shared/components/AppIcon.vue'
 import DetailSectionCard from '@/shared/components/detail/DetailSectionCard.vue'
+import { toastInfo, toastWarning } from '@/shared/composables/useToast'
 import FormCardsLayout from '@/shared/components/detail/FormCardsLayout.vue'
 import { ICONS } from '@/shared/constants/icons'
 import { ListaIds } from '@/shared/constants/lista-ids'
@@ -821,6 +831,102 @@ watch(idClientePropietario, (id) => {
   }
 })
 
+/*
+ * Liberación del propietario (solo al editar): si el usuario pasa el cilindro a
+ * DISPONIBLE y está en un almacén nuestro, deja de ser del cliente / planta y
+ * pasa a EMPRESA. Se avisa en pantalla y, si el usuario cambia de idea (otro
+ * estado o sin almacén) antes de guardar, se restaura el propietario anterior.
+ */
+const PROPIETARIOS_LIBERABLES = new Set(['CLIENTE', 'GARANTIA_CLIENTE', 'PLANTA'])
+const avisoLiberacionPropietario = ref<string | null>(null)
+let respaldoPropietario: {
+  idPropietario?: number
+  idClientePropietario?: number
+  idPlanta?: number
+  idClienteUbicacion?: number
+} | null = null
+
+function nombreEstadoBalon(id: unknown): string {
+  return (
+    estadoBalonQuery.data.value
+      ?.find((opcion) => opcion.id === Number(id))
+      ?.nombre?.toUpperCase() ?? ''
+  )
+}
+
+function descripcionPropietarioActual(): string {
+  const nombre = propietarioSeleccionadoNombre.value
+  const detalle = balonDetalle.value
+  if (nombre === 'PLANTA') {
+    const planta =
+      detalle?.id_planta === Number(idPlanta.value) ? detalle?.nombre_planta : null
+    return planta ? `la planta ${planta}` : 'la planta'
+  }
+  const cliente =
+    detalle?.id_cliente_propietario === Number(idClientePropietario.value)
+      ? detalle?.nombre_cliente_propietario
+      : null
+  return cliente ? `el cliente ${cliente}` : 'el cliente'
+}
+
+function limpiarLiberacionPropietario() {
+  respaldoPropietario = null
+  avisoLiberacionPropietario.value = null
+}
+
+watch([idEstadoBalon, idAlmacen], () => {
+  if (props.mode !== 'edit' || !props.active || !balonDetalle.value) return
+
+  const estadoOriginal = balonDetalle.value.id_estado_balon
+  const pasaADisponible =
+    idEstadoBalon.value != null &&
+    Number(idEstadoBalon.value) !== Number(estadoOriginal ?? 0) &&
+    nombreEstadoBalon(idEstadoBalon.value) === 'DISPONIBLE' &&
+    idAlmacen.value != null
+
+  if (pasaADisponible) {
+    if (respaldoPropietario) return
+    if (!PROPIETARIOS_LIBERABLES.has(propietarioSeleccionadoNombre.value)) return
+    const idEmpresa = idOpcionLista(propietarioQuery.data.value, 'EMPRESA')
+    if (!idEmpresa) return
+
+    const anterior = descripcionPropietarioActual()
+    respaldoPropietario = {
+      idPropietario: idPropietario.value != null ? Number(idPropietario.value) : undefined,
+      idClientePropietario: idClientePropietario.value,
+      idPlanta: idPlanta.value,
+      idClienteUbicacion: idClienteUbicacion.value,
+    }
+    idPropietario.value = idEmpresa
+    idClientePropietario.value = undefined
+    idPlanta.value = undefined
+    idClienteUbicacion.value = undefined
+
+    avisoLiberacionPropietario.value =
+      `Cilindro liberado: al quedar DISPONIBLE en almacén deja de pertenecer a ${anterior} ` +
+      'y pasa a EMPRESA. Revisa antes de guardar; si cambias el estado se restaura el propietario.'
+    toastWarning(`Propietario liberado: ${anterior} → EMPRESA`)
+    return
+  }
+
+  if (respaldoPropietario) {
+    const respaldo = respaldoPropietario
+    limpiarLiberacionPropietario()
+    idPropietario.value = respaldo.idPropietario
+    idClientePropietario.value = respaldo.idClientePropietario
+    idPlanta.value = respaldo.idPlanta
+    idClienteUbicacion.value = respaldo.idClienteUbicacion
+    toastInfo('Se restauró el propietario anterior del cilindro.')
+  }
+})
+
+// Si el usuario elige otro propietario a mano tras la liberación, manda su elección.
+watch(idPropietario, (id) => {
+  if (!respaldoPropietario) return
+  const idEmpresa = idOpcionLista(propietarioQuery.data.value, 'EMPRESA')
+  if (Number(id) !== idEmpresa) limpiarLiberacionPropietario()
+})
+
 watch(codigoBalon, (codigo) => {
   if (props.mode === 'create' && codigo && !numeroSerie.value) {
     numeroSerie.value = codigo
@@ -902,6 +1008,7 @@ const buildPayload = (
 }
 
 const syncFormValues = () => {
+  limpiarLiberacionPropietario()
   const data = balonDetalle.value
   const mesFromDate =
     data?.mes_fabricacion ??

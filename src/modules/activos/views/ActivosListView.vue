@@ -417,17 +417,23 @@ const exportarListado = () =>
     listar: activosService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
       ['descripcion', 'Descripción'],
       ['nombre_tipo', 'Tipo'],
-      ['fecha_compra', 'Fecha compra'],
-      ['importe', 'Importe', 'numero'],
-      ['nombre_sucursal', 'Sucursal'],
       ['marca', 'Marca'],
       ['modelo', 'Modelo'],
-      ['numero_serie', 'Número serie'],
-      ['nombre_trabajador_responsable', 'Trabajador responsable'],
+      ['numero_serie', 'N° de serie'],
+      ['nombre_sucursal', 'Sucursal'],
+      ['nombre_trabajador_responsable', 'Responsable'],
+      ['fecha_compra', 'Fecha de compra', 'fecha'],
+      ['importe', 'Valor de compra', 'importe'],
       ['estado', 'Estado', 'estado'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_tipo', 'Tipo'],
+        ['nombre_sucursal', 'Sucursal'],
+        ['nombre_trabajador_responsable', 'Responsable'],
+      ],
+    },
   })
 </script>

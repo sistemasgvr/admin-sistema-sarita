@@ -476,11 +476,10 @@ const exportarListado = () =>
     listar: subCategoriasProductoService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
       ['nombre_categoria', 'Categoría'],
-      ['nombre', 'Nombre'],
+      ['nombre', 'Subcategoría'],
       ['descripcion', 'Descripción'],
-      ['total_productos', 'Total productos', 'numero'],
+      ['total_productos', 'Productos', 'cantidad'],
       ['estado', 'Estado', 'estado'],
     ],
   })

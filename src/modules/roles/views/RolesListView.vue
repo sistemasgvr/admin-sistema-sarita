@@ -267,11 +267,10 @@ const exportarListado = () =>
     listar: rolesService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['nombre', 'Nombre'],
+      ['nombre', 'Rol'],
       ['descripcion', 'Descripción'],
-      ['cantidad_permisos', 'Cantidad permisos', 'numero'],
-      ['cantidad_usuarios', 'Cantidad usuarios', 'numero'],
+      ['cantidad_permisos', 'Permisos', 'numero'],
+      ['cantidad_usuarios', 'Usuarios', 'cantidad'],
       ['estado', 'Estado', 'estado'],
     ],
   })

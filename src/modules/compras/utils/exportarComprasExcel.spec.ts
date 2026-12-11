@@ -4,7 +4,8 @@ vi.mock('@/modules/compras/services/compras.service', () => ({
   comprasService: { listar: vi.fn(), obtenerPorId: vi.fn() },
 }))
 vi.mock('@/shared/composables/useToast', () => ({ toastInfo: vi.fn() }))
-vi.mock('@/shared/utils/exportExcel', () => ({
+vi.mock('@/shared/utils/exportExcel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/utils/exportExcel')>()),
   fetchAllPages: vi.fn(),
   downloadExcelWorkbook: vi.fn(),
 }))
@@ -62,30 +63,34 @@ describe('Excel de compras', () => {
       )
     }
     expect(sheets.map((s) => s.name)).toEqual(['Compras', 'Detalle', 'Cuentas por pagar', 'Cuotas'])
+    const fecha = (iso: string) => new Date(`${iso}T00:00:00.000Z`)
     expect(values(0)).toMatchObject({
-      numero: '000042',
+      comprobante: 'F001-000042',
       proveedor_documento: '00123456789',
       total_importe: 118,
       igv: 18,
       estado: 'Anulado',
       declarar_sunat: 'Sí',
       tiene_comprobante: 'Sí',
-      fecha: '2026-11-12',
-      fecha_emision: '2026-11-10',
+      fecha: fecha('2026-11-12'),
+      fecha_emision: fecha('2026-11-10'),
     })
+    // Ningún ID interno llega al reporte.
+    for (const sheet of sheets) {
+      expect(sheet.columns.some((c) => /^id(_|$)/.test(c.key) || /ID/.test(c.header))).toBe(false)
+    }
     expect(sheets[0]!.columns.find((c) => c.key === 'fecha')!.header).toBe('Fecha gasto')
     expect(sheets[0]!.columns.find((c) => c.key === 'fecha_emision')!.header).toBe('Fecha emisión')
     expect(values(1)).toMatchObject({
-      id_compra: 17,
-      fecha_gasto: '2026-11-12',
-      fecha_emision: '2026-11-10',
-      id: 8,
+      comprobante: 'F001-000042',
+      fecha_gasto: fecha('2026-11-12'),
+      fecha_emision: fecha('2026-11-10'),
       codigo_producto: '0001',
       cantidad: 2.5,
       afecta_stock: 'No',
     })
-    expect(values(2)).toMatchObject({ id_compra: 17, id: 9, saldo: 88 })
-    expect(values(3)).toMatchObject({ id_compra: 17, id_cuenta: 9, id: 10, saldo: 88 })
+    expect(values(2)).toMatchObject({ comprobante: 'F001-000042', saldo: 88 })
+    expect(values(3)).toMatchObject({ comprobante: 'F001-000042', numero_cuota: 1, saldo: 88 })
   })
   it('admite compras sin comprobante, líneas ni financiación sin inventar cuentas', () => {
     const sheets = crearHojasCompras([

@@ -166,6 +166,7 @@
 
 <script setup lang="ts">
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
+import { contar, sumar } from '@/shared/utils/excelResumen'
 import { lotesProtocoloService } from '@/modules/balones/lotes-protocolo/services/lotes-protocolo.service'
 
 import { computed, ref, watch } from 'vue'
@@ -353,20 +354,31 @@ const exportarListado = () =>
     listar: lotesProtocoloService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['numero_lote', 'Número lote'],
-      ['numero_protocolo', 'Número protocolo'],
+      ['numero_lote', 'N° de lote'],
+      ['numero_protocolo', 'N° de protocolo'],
       ['nombre_proveedor', 'Proveedor'],
-      ['nombre_producto_gas', 'Producto gas'],
-      ['fecha_emision', 'Fecha emisión'],
-      ['fecha_fabricacion', 'Fecha fabricacion'],
-      ['fecha_vencimiento', 'Fecha vencimiento'],
-      ['vencido', 'Vencido'],
-      ['tamano_lote_m3', 'Tamaño lote (m³)', 'numero'],
+      ['nombre_producto_gas', 'Gas'],
+      ['fecha_emision', 'Emisión', 'fecha'],
+      ['fecha_fabricacion', 'Fabricación', 'fecha'],
+      ['fecha_vencimiento', 'Vencimiento', 'fecha'],
+      [(r) => (r.vencido ? 'Vencido' : 'Vigente'), 'Situación'],
+      ['tamano_lote_m3', 'Tamaño de lote (m³)', 'numero'],
       ['valoracion_o2_pct', 'Valoración O₂ (%)', 'numero'],
-      ['total_envases', 'Envases', 'numero'],
-      ['total_balones_vigentes', 'Cilindros vigentes', 'numero'],
+      ['total_envases', 'Envases', 'cantidad'],
+      ['total_balones_vigentes', 'Cilindros vigentes', 'cantidad'],
       ['observacion', 'Observación'],
     ],
+    resumen: {
+      agrupar: [
+        [(r) => (r.vencido ? 'Vencido' : 'Vigente'), 'Situación'],
+        ['nombre_proveedor', 'Proveedor'],
+        ['nombre_producto_gas', 'Gas'],
+      ],
+      kpis: (rows) => [
+        { label: 'Envases', value: sumar(rows, (r) => r.total_envases), tono: 'info' },
+        { label: 'Cilindros vigentes', value: sumar(rows, (r) => r.total_balones_vigentes), tono: 'exito' },
+        { label: 'Lotes vencidos', value: contar(rows, (r) => Boolean(r.vencido)), tono: 'alerta' },
+      ],
+    },
   })
 </script>

@@ -151,14 +151,24 @@ const exportarListado = () => exportarListadoExcel({
   filtros: filters.value,
   paginacion: 'tamano',
   campos: [
-    ['id', 'ID'], ['serie', 'Serie'], ['numero', 'Número'], ['fecha_emision', 'Fecha de emisión'],
+    [(r) => [r.serie, r.numero].filter(Boolean).join('-'), 'Comprobante'],
+    ['fecha_emision', 'Fecha de emisión', 'fecha'],
     [config.value.campos.nombreContraparte, config.value.contraparte],
-    [config.value.campos.documentoContraparte, 'Documento'],
-    ['regimen', 'Régimen'], ['tasa', 'Tasa (%)', 'numero'],
-    ['base_imponible', 'Base imponible', 'numero'],
-    [config.value.campos.montoTributo, config.value.singular, 'numero'],
-    [config.value.campos.montoNeto, props.tipo === 'retencion' ? 'Monto pagado' : 'Monto cobrado', 'numero'],
-    ['nombre_estado_sunat', 'Estado SUNAT'], ['ticket_sunat', 'Ticket SUNAT'],
+    [config.value.campos.documentoContraparte, 'Documento', 'texto'],
+    ['regimen', 'Régimen'],
+    ['tasa', 'Tasa (%)', 'numero'],
+    ['base_imponible', 'Base imponible', 'importe'],
+    [config.value.campos.montoTributo, config.value.singular, 'importe'],
+    [config.value.campos.montoNeto, props.tipo === 'retencion' ? 'Monto pagado' : 'Monto cobrado', 'importe'],
+    ['nombre_estado_sunat', 'Estado SUNAT'],
+    ['ticket_sunat', 'Ticket SUNAT', 'texto'],
   ],
+  resumen: {
+    agrupar: [
+      ['nombre_estado_sunat', 'Estado SUNAT'],
+      [config.value.campos.nombreContraparte, config.value.contraparte],
+      [(r) => String(r.fecha_emision ?? '').slice(0, 7), 'Mes'],
+    ],
+  },
 })
 </script>

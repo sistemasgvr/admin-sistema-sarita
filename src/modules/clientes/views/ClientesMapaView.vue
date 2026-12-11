@@ -719,7 +719,21 @@ onBeforeUnmount(() => {
 
 const exportarMapa = () => exportarListadoExcel({
   nombre: 'Mapa de clientes', listar: clientesService.listarMapa, filtros: filters.value,
-  campos: [['id', 'ID cliente'], ['razon_social', 'Razón social'], ['nombres', 'Nombres'], ['apellido_paterno', 'Apellido paterno'], ['apellido_materno', 'Apellido materno'], ['numero_documento', 'Documento'], ['direccion', 'Dirección'], ['telefono', 'Teléfono'], ['latitud', 'Latitud', 'numero'], ['longitud', 'Longitud', 'numero'], ['total_balones', 'Cilindros', 'numero'], ['tiene_vencidos', 'Tiene vencidos']],
+  campos: [
+    [(r) => r.razon_social || [r.nombres, r.apellido_paterno, r.apellido_materno].filter(Boolean).join(' '), 'Cliente'],
+    ['numero_documento', 'Documento', 'texto'],
+    ['telefono', 'Teléfono', 'texto'],
+    ['direccion', 'Dirección'],
+    ['total_balones', 'Cilindros en su poder', 'cantidad'],
+    [(r) => (r.tiene_vencidos ? 'Con P.H. vencida' : 'Al día'), 'Situación P.H.'],
+    [(r) => (r.latitud != null && r.longitud != null ? `https://maps.google.com/?q=${r.latitud},${r.longitud}` : ''), 'Ubicación (mapa)', 'texto'],
+  ],
+  resumen: {
+    agrupar: [[(r) => (r.tiene_vencidos ? 'Con P.H. vencida' : 'Al día'), 'Situación P.H.']],
+    kpis: (rows) => [
+      { label: 'Cilindros en clientes', value: rows.reduce((a, r) => a + (Number(r.total_balones) || 0), 0), tono: 'aviso' },
+    ],
+  },
 })
 </script>
 

@@ -109,10 +109,9 @@ const exportarListado = () =>
     listar: permisosService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['nombre', 'Nombre'],
+      ['nombre', 'Permiso'],
       ['descripcion', 'Descripción'],
-      ['cantidad_roles', 'Cantidad roles', 'numero'],
+      ['cantidad_roles', 'Roles que lo usan', 'cantidad'],
       ['estado', 'Estado', 'estado'],
     ],
   })

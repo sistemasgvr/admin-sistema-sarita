@@ -395,6 +395,7 @@ import {
 import AppIcon from '@/shared/components/AppIcon.vue'
 import type { SummaryCardItem } from '@/shared/components/ui/AppSummaryCards.vue'
 import { parsePositiveIntQuery } from '@/shared/composables/useOpenIdFromRouteQuery'
+import { usePersistedListState } from '@/shared/composables/usePersistedListState'
 import { ICONS } from '@/shared/constants/icons'
 import { ListaIds, TipoClienteIds } from '@/shared/constants/lista-ids'
 import { PermisoBanderas } from '@/shared/constants/permissions'
@@ -584,6 +585,22 @@ const resumenCards = computed<SummaryCardItem[]>(() => [
     label: 'En almacén',
     value: String(resumen.value.en_almacen ?? 0),
     icon: ICONS.warehouse,
+    iconClass: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300',
+  },
+  {
+    key: 'empresa',
+    label: 'Cilindros de empresa',
+    value: String(resumen.value.empresa ?? 0),
+    hint: 'Propios de Oxígeno Sarita',
+    icon: ICONS.building2,
+    iconClass: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300',
+  },
+  {
+    key: 'planta',
+    label: 'Cilindros de planta',
+    value: String(resumen.value.planta ?? 0),
+    hint: 'De proveedores',
+    icon: ICONS.truck,
     iconClass: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300',
   },
 ])
@@ -897,6 +914,8 @@ const onFiltersChange = () => {
 
 watch(buscar, () => {
   clearTimeout(buscarTimeout)
+  // Restaurado desde el estado guardado: ya está aplicado, no volver a la página 1.
+  if (buscar.value.trim() === (filters.value.buscar ?? '')) return
   buscarTimeout = setTimeout(() => {
     pagina.value = 1
     syncFilters()
@@ -916,12 +935,68 @@ watch(
       route.query.gas,
     ] as const,
   () => {
+    // Al salir hacia otra vista la query cambia antes de desmontar: no limpiar
+    // (ni guardar limpios) los filtros por esa navegación.
+    if (route.name !== rutaListado) return
     applyScopedFiltersFromRoute()
   },
 )
 
+/*
+ * Filtros persistentes: al salir de la vista (detalle, editar, otro módulo) y
+ * volver, la tabla conserva búsqueda, filtros, página y tamaño de página.
+ * Si se entra con filtros en la URL (p. ej. desde el dashboard), mandan esos.
+ */
+interface EstadoListaCilindros {
+  buscar: string
+  filtros: DynamicFilterValues
+  pagina: number
+  limite: number
+  idProductoGas: number | null
+  nombreGas: string | null
+  soloLlenosFuera: boolean
+}
+
+const rutaListado = route.name
+
+const estadoLista = usePersistedListState<EstadoListaCilindros>('balones-cilindros', () => ({
+  buscar: buscar.value,
+  filtros: dynamicFilters.value,
+  pagina: pagina.value,
+  limite: limite.value,
+  idProductoGas: idProductoGasFiltro.value,
+  nombreGas: nombreGasFiltro.value,
+  soloLlenosFuera: soloLlenosFueraFiltro.value,
+}))
+
+const rutaTraeFiltros = () =>
+  ['idProductoGas', 'idAlmacen', 'soloLlenosFuera', 'gas'].some(
+    (clave) => route.query[clave] != null && route.query[clave] !== '',
+  )
+
+const restaurarEstadoLista = () => {
+  const guardado = estadoLista.leer()
+  if (!guardado) return false
+
+  buscar.value = typeof guardado.buscar === 'string' ? guardado.buscar : ''
+  dynamicFilters.value =
+    guardado.filtros && typeof guardado.filtros === 'object' ? { ...guardado.filtros } : {}
+  pagina.value = Number(guardado.pagina) > 0 ? Number(guardado.pagina) : 1
+  limite.value = Number(guardado.limite) > 0 ? Number(guardado.limite) : 10
+  idProductoGasFiltro.value =
+    Number(guardado.idProductoGas) > 0 ? Number(guardado.idProductoGas) : null
+  nombreGasFiltro.value = typeof guardado.nombreGas === 'string' ? guardado.nombreGas : null
+  soloLlenosFueraFiltro.value = guardado.soloLlenosFuera === true
+  syncFilters()
+  return true
+}
+
+if (!rutaTraeFiltros()) {
+  restaurarEstadoLista()
+}
+
 onMounted(() => {
-  applyScopedFiltersFromRoute()
+  if (rutaTraeFiltros()) applyScopedFiltersFromRoute()
 })
 
 const goToCreate = () => {
@@ -950,9 +1025,24 @@ const exportExcelFile = async () => {
     pagina: 1,
     limite: 10000,
   })
+  const almacen = (almacenesQuery.data.value?.data ?? []).find(
+    (a) => a.id === filters.value.idAlmacen,
+  )?.nombre
+  const planta = plantaOptions.value.find((p) => p.value === filters.value.idPlanta)?.label
+  const tipoPropietario = resolveTipoPropietarioFiltro()
+  const nota = [
+    filters.value.buscar ? `Búsqueda: "${filters.value.buscar}"` : '',
+    almacen ? `Almacén: ${almacen}` : '',
+    planta ? `Planta: ${planta}` : '',
+    tipoPropietario ? `Propietario: ${tipoPropietario.charAt(0)}${tipoPropietario.slice(1).toLowerCase()}` : '',
+    filters.value.soloBajas === true ? 'Incluye dados de baja' : 'Sin dados de baja',
+  ]
+    .filter(Boolean)
+    .join('  ·  ')
   await exportarBalonesPropietarioExcel({
     detalle: result.data ?? [],
     resumen: (result.meta?.resumen ?? {}) as BalonPropietarioResumen,
+    nota,
   })
 }
 

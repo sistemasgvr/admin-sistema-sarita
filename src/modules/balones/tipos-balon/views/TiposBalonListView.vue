@@ -168,6 +168,7 @@
 
 <script setup lang="ts">
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
+import { seccionPorGrupo, sumar } from '@/shared/utils/excelResumen'
 import { tiposBalonService } from '@/modules/balones/tipos-balon/services/tipos-balon.service'
 
 import { computed, ref, watch } from 'vue'
@@ -347,18 +348,33 @@ const exportarListado = () =>
     listar: tiposBalonService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['nombre', 'Nombre'],
+      ['nombre', 'Tipo de cilindro'],
       ['nombre_gas', 'Gas'],
       ['capacidad', 'Capacidad', 'numero'],
+      ['nombre_unidad_medida', 'Unidad'],
       ['capacidad_lb', 'Capacidad (lb)', 'numero'],
-      ['nombre_unidad_medida', 'Unidad medida'],
       ['peso', 'Peso', 'numero'],
       ['peso_tara_lb', 'Peso tara (lb)', 'numero'],
-      ['presion_llenado_psi', 'Presión llenado (psi)', 'numero'],
+      ['presion_llenado_psi', 'Presión de llenado (psi)', 'numero'],
       ['vigencia_ph_anios', 'Vigencia P.H. (años)', 'numero'],
-      ['total_balones', 'Total balones', 'numero'],
+      ['total_balones', 'Cilindros registrados', 'cantidad'],
       ['estado', 'Estado', 'estado'],
     ],
+    resumen: {
+      agrupar: [['nombre_gas', 'Gas']],
+      kpis: (rows) => [
+        { label: 'Cilindros registrados', value: sumar(rows, (r) => r.total_balones), tono: 'exito' },
+      ],
+      secciones: (rows) => [
+        seccionPorGrupo(rows, {
+          titulo: 'Cilindros registrados por tipo',
+          columna: 'Tipo de cilindro',
+          clave: (r) => r.nombre,
+          conteo: false,
+          medidas: [{ header: 'Cilindros', valor: (r) => Number(r.total_balones) || 0 }],
+          ordenarPor: 'medida',
+        }),
+      ],
+    },
   })
 </script>

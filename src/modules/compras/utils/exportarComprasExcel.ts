@@ -2,38 +2,28 @@ import { comprasService } from '@/modules/compras/services/compras.service'
 import type { Compra, CompraListFilters } from '@/modules/compras/interfaces/compra.interface'
 import { toastInfo } from '@/shared/composables/useToast'
 import { hoyIsoLima } from '@/shared/utils/date'
-import { downloadExcelWorkbook, fetchAllPages, type ExcelColumn } from '@/shared/utils/exportExcel'
-import { formatListaOpcionLabel } from '@/shared/utils/formatListaOpcion'
+import { contar, seccionCruzada, seccionPorGrupo, sumar } from '@/shared/utils/excelResumen'
+import {
+  downloadExcelWorkbook,
+  fetchAllPages,
+  FORMATOS_EXCEL,
+  type ExcelHoja,
+} from '@/shared/utils/exportExcel'
+import { columnasListadoExcel, textoLista, type CampoExcel } from '@/shared/utils/exportarListadoExcel'
 
-type Campo<T> = [keyof T & string, string, number?]
-function columnas<T>(campos: Campo<T>[]): ExcelColumn<T>[] {
-  return campos.map(([key, header, width = 20]) => ({
-    key,
-    header,
-    width,
-    value: (row) => {
-      const value = row[key]
-      if (typeof value === 'boolean') return value ? 'Sí' : 'No'
-      if (value == null) return ''
-      if (key === 'estado') return Number(value) === 1 ? 'Activo' : 'Anulado'
-      if (key === 'tipo_registro' || key === 'categoria_gasto')
-        return formatListaOpcionLabel(String(value))
-      return typeof value === 'number' ? value : String(value)
-    },
-  }))
-}
+const comprobante = (c: { serie?: string | null; numero?: string | null }) =>
+  [c.serie?.trim(), c.numero?.trim()].filter(Boolean).join('-')
 
 export function crearHojasCompras(compras: Compra[]) {
   const cabeceras = compras.map(({ cabecera: c }) => ({
     ...c,
+    comprobante: comprobante(c),
     tiene_comprobante: Boolean(c.serie?.trim() && c.numero?.trim() && c.fecha_emision),
   }))
   const relacionadas = compras.map(({ cabecera: c, ...compra }) => ({
     ...compra,
     origen: {
-      id_compra: c.id,
-      serie: c.serie,
-      numero: c.numero,
+      comprobante: comprobante(c),
       fecha_gasto: c.fecha,
       fecha_emision: c.fecha_emision,
       proveedor: c.proveedor,
@@ -42,15 +32,13 @@ export function crearHojasCompras(compras: Compra[]) {
     },
   }))
   type Origen = (typeof relacionadas)[number]['origen']
-  const origen: Campo<Origen>[] = [
-    ['id_compra', 'ID compra'],
-    ['serie', 'Serie', 12],
-    ['numero', 'Número', 16],
-    ['fecha_gasto', 'Fecha gasto', 14],
-    ['fecha_emision', 'Fecha emisión', 14],
-    ['proveedor', 'Proveedor', 36],
-    ['proveedor_documento', 'Documento proveedor', 22],
-    ['moneda', 'Moneda'],
+  const origen: CampoExcel<Origen>[] = [
+    ['comprobante', 'Comprobante', 'texto'],
+    ['fecha_gasto', 'Fecha gasto', 'fecha'],
+    ['fecha_emision', 'Fecha emisión', 'fecha'],
+    ['proveedor', 'Proveedor'],
+    ['proveedor_documento', 'RUC / documento', 'texto'],
+    ['moneda', 'Moneda', 'lista'],
   ]
   const detalles = relacionadas.flatMap(({ origen, detalle }) =>
     detalle.map((d) => ({ ...origen, ...d })),
@@ -59,110 +47,175 @@ export function crearHojasCompras(compras: Compra[]) {
     c ? [{ ...origen, ...c }] : [],
   )
   const cuotas = relacionadas.flatMap(({ origen, cuenta_por_pagar: c }) =>
-    c ? c.cuotas.map((cuota) => ({ ...origen, id_cuenta: c.id, ...cuota })) : [],
+    c ? c.cuotas.map((cuota) => ({ ...origen, ...cuota })) : [],
   )
   return [
     {
       name: 'Compras',
+      titulo: 'Compras',
       rows: cabeceras,
-      columns: columnas<(typeof cabeceras)[number]>([
-        ['id', 'ID compra'],
-        ['serie', 'Serie', 12],
-        ['numero', 'Número', 16],
-        ['fecha', 'Fecha gasto', 14],
-        ['fecha_emision', 'Fecha emisión', 14],
-        ['id_tipo_comprobante', 'ID tipo comprobante'],
-        ['tipo_comprobante', 'Tipo comprobante'],
-        ['tiene_comprobante', 'Tiene comprobante'],
-        ['id_proveedor', 'ID proveedor'],
-        ['proveedor', 'Proveedor', 36],
-        ['proveedor_documento', 'Documento proveedor', 22],
-        ['id_tipo_registro', 'ID tipo registro'],
-        ['tipo_registro', 'Tipo registro'],
-        ['id_categoria_gasto', 'ID categoría gasto'],
-        ['categoria_gasto', 'Categoría gasto'],
-        ['id_sucursal', 'ID sucursal'],
-        ['sucursal', 'Sucursal', 28],
-        ['id_almacen', 'ID almacén'],
-        ['almacen', 'Almacén', 28],
-        ['id_moneda', 'ID moneda'],
-        ['moneda', 'Moneda'],
-        ['id_condicion_pago', 'ID condición pago'],
-        ['condicion_pago', 'Condición de pago', 26],
-        ['sub_total', 'Subtotal', 16],
-        ['igv', 'IGV', 16],
-        ['total_importe', 'Total', 16],
-        ['afecta_inventario', 'Afecta inventario'],
-        ['declarar_sunat', 'Declarar SUNAT'],
-        ['glosa', 'Glosa', 50],
-        ['id_estado', 'ID estado pago'],
-        ['estado_pago', 'Estado de pago'],
-        ['estado', 'Estado'],
-        ['id_comprobante_referencia', 'ID compra referencia', 24],
-        ['id_recarga_planta', 'ID recarga planta'],
-        ['numero_recarga_planta', 'Número recarga planta', 24],
-        ['tiene_movimientos_inventario', 'Movimientos inventario', 24],
-        ['puede_modificarse_parcial', 'Permite modificación'],
-        ['fecha_creacion', 'Fecha creación', 28],
-        ['fecha_modificacion', 'Fecha modificación', 28],
+      columns: columnasListadoExcel<(typeof cabeceras)[number]>([
+        ['tipo_comprobante', 'Tipo de comprobante'],
+        ['comprobante', 'Comprobante', 'texto'],
+        ['tiene_comprobante', 'Tiene comprobante', 'siNo'],
+        ['fecha', 'Fecha gasto', 'fecha'],
+        ['fecha_emision', 'Fecha emisión', 'fecha'],
+        ['proveedor', 'Proveedor'],
+        ['proveedor_documento', 'RUC / documento', 'texto'],
+        ['tipo_registro', 'Tipo de registro', 'lista'],
+        ['categoria_gasto', 'Categoría de gasto', 'lista'],
+        ['sucursal', 'Sucursal'],
+        ['almacen', 'Almacén'],
+        ['moneda', 'Moneda', 'lista'],
+        ['condicion_pago', 'Condición de pago'],
+        ['sub_total', 'Subtotal', 'importe'],
+        ['igv', 'IGV', 'importe'],
+        ['total_importe', 'Total', 'importe'],
+        ['estado_pago', 'Estado de pago', 'lista'],
+        ['afecta_inventario', 'Afecta inventario', 'siNo'],
+        ['declarar_sunat', 'Declarar SUNAT', 'siNo'],
+        ['numero_recarga_planta', 'Recarga de planta', 'texto'],
+        ['glosa', 'Glosa'],
+        ['estado', 'Estado', 'anulacion'],
       ]),
     },
     {
       name: 'Detalle',
+      titulo: 'Detalle de compras (productos)',
       rows: detalles,
-      columns: columnas<(typeof detalles)[number]>([
+      columns: columnasListadoExcel<(typeof detalles)[number]>([
         ...origen,
-        ['id', 'ID detalle'],
-        ['item', 'Ítem'],
-        ['id_producto', 'ID producto'],
-        ['codigo_producto', 'Código producto'],
-        ['nombre_producto', 'Producto', 40],
-        ['descripcion', 'Descripción', 50],
-        ['id_unidad_medida', 'ID unidad medida'],
-        ['unidad_medida', 'Unidad de medida'],
-        ['id_almacen', 'ID almacén'],
-        ['almacen', 'Almacén', 28],
-        ['cantidad', 'Cantidad', 16],
-        ['precio_unitario', 'Precio unitario', 18],
-        ['importe', 'Importe', 16],
-        ['afecta_stock', 'Afecta stock'],
-        ['es_gas', 'Es gas'],
-        ['id_clasificacion_gasto', 'ID clasificación gasto', 24],
-        ['clasificacion_gasto', 'Clasificación gasto', 45],
-        ['id_estado_pago', 'ID estado pago'],
-        ['fecha_pago', 'Fecha pago'],
-        ['estado', 'Estado'],
+        ['item', 'Ítem', 'numero'],
+        ['codigo_producto', 'Código producto', 'texto'],
+        ['nombre_producto', 'Producto'],
+        ['descripcion', 'Descripción'],
+        ['unidad_medida', 'Unidad'],
+        ['almacen', 'Almacén'],
+        ['cantidad', 'Cantidad', 'numero'],
+        ['precio_unitario', 'Precio unitario', 'precio'],
+        ['importe', 'Importe', 'importe'],
+        ['clasificacion_gasto', 'Clasificación de gasto', 'lista'],
+        ['afecta_stock', 'Afecta stock', 'siNo'],
+        ['es_gas', 'Es gas', 'siNo'],
+        ['fecha_pago', 'Fecha de pago', 'fecha'],
+        ['estado', 'Estado', 'anulacion'],
       ]),
     },
     {
       name: 'Cuentas por pagar',
+      titulo: 'Cuentas por pagar de las compras',
       rows: cuentas,
-      columns: columnas<(typeof cuentas)[number]>([
+      columns: columnasListadoExcel<(typeof cuentas)[number]>([
         ...origen,
-        ['id', 'ID cuenta'],
-        ['descripcion', 'Descripción', 45],
-        ['numero_cuotas_total', 'Número de cuotas'],
-        ['monto_pendiente', 'Monto cuenta', 18],
-        ['monto_abonado', 'Abonado', 18],
-        ['saldo', 'Saldo', 18],
-        ['fecha_vencimiento', 'Vencimiento', 18],
+        ['descripcion', 'Descripción'],
+        ['numero_cuotas_total', 'N° de cuotas', 'numero'],
+        ['fecha_vencimiento', 'Vencimiento', 'fecha'],
+        ['monto_pendiente', 'Monto de la cuenta', 'importe'],
+        ['monto_abonado', 'Abonado', 'importe'],
+        ['saldo', 'Saldo', 'importe'],
       ]),
     },
     {
       name: 'Cuotas',
+      titulo: 'Cuotas por pagar',
       rows: cuotas,
-      columns: columnas<(typeof cuotas)[number]>([
+      columns: columnasListadoExcel<(typeof cuotas)[number]>([
         ...origen,
-        ['id_cuenta', 'ID cuenta'],
-        ['id', 'ID cuota'],
-        ['numero_cuota', 'Número cuota'],
-        ['fecha_vencimiento', 'Vencimiento', 18],
-        ['monto_pendiente', 'Monto cuota', 18],
-        ['monto_abonado', 'Abonado', 18],
-        ['saldo', 'Saldo', 18],
+        ['numero_cuota', 'N° cuota', 'numero'],
+        ['fecha_vencimiento', 'Vencimiento', 'fecha'],
+        ['monto_pendiente', 'Monto de la cuota', 'importe'],
+        ['monto_abonado', 'Abonado', 'importe'],
+        ['saldo', 'Saldo', 'importe'],
       ]),
     },
   ] as const
+}
+
+export function crearResumenCompras(compras: Compra[]): ExcelHoja {
+  const IMPORTE = FORMATOS_EXCEL.importe
+  const activas = compras.map((c) => c.cabecera).filter((c) => Number(c.estado) !== 0)
+  const total = (c: (typeof activas)[number]) => Number(c.total_importe) || 0
+  const moneda = (c: (typeof activas)[number]) => textoLista(c.moneda) || 'Sin moneda'
+  const medidas = [{ header: 'Total', numFmt: IMPORTE, valor: total }]
+  const detalles = compras
+    .filter((c) => Number(c.cabecera.estado) !== 0)
+    .flatMap((c) => c.detalle)
+  const saldoPorPagar = sumar(compras, (c) => c.cuenta_por_pagar?.saldo)
+  const monedas = new Set(activas.map(moneda))
+
+  return {
+    tipo: 'resumen',
+    name: 'Resumen',
+    titulo: 'Compras — Resumen',
+    nota: monedas.size > 1 ? 'Hay compras en distintas monedas: revise los totales por moneda.' : undefined,
+    kpis: [
+      { label: 'Compras', value: activas.length, tono: 'info', detalle: `${compras.length - activas.length} anuladas (no se suman)` },
+      { label: 'Total comprado', value: sumar(activas, (c) => c.total_importe), numFmt: IMPORTE, tono: 'exito' },
+      { label: 'IGV', value: sumar(activas, (c) => c.igv), numFmt: IMPORTE, tono: 'info' },
+      { label: 'Saldo por pagar', value: saldoPorPagar, numFmt: IMPORTE, tono: saldoPorPagar > 0 ? 'alerta' : 'exito' },
+      {
+        label: 'Sin comprobante',
+        value: contar(activas, (c) => !(c.serie?.trim() && c.numero?.trim() && c.fecha_emision)),
+        tono: 'aviso',
+        detalle: 'Compras pendientes de registrar su comprobante',
+      },
+    ],
+    secciones: [
+      ...(monedas.size > 1
+        ? [seccionPorGrupo(activas, { titulo: 'Por moneda', columna: 'Moneda', clave: moneda, conteo: 'Compras', medidas })]
+        : []),
+      seccionPorGrupo(activas, {
+        titulo: 'Por proveedor',
+        columna: 'Proveedor',
+        clave: (c) => c.proveedor,
+        conteo: 'Compras',
+        medidas,
+        ordenarPor: 'medida',
+        limite: 30,
+      }),
+      seccionPorGrupo(activas, {
+        titulo: 'Por categoría de gasto',
+        columna: 'Categoría de gasto',
+        clave: (c) => textoLista(c.categoria_gasto),
+        conteo: 'Compras',
+        medidas,
+        ordenarPor: 'medida',
+      }),
+      seccionPorGrupo(activas, {
+        titulo: 'Por estado de pago',
+        columna: 'Estado de pago',
+        clave: (c) => textoLista(c.estado_pago),
+        conteo: 'Compras',
+        medidas,
+      }),
+      seccionPorGrupo(activas, {
+        titulo: 'Por tipo de registro',
+        columna: 'Tipo de registro',
+        clave: (c) => textoLista(c.tipo_registro),
+        conteo: 'Compras',
+        medidas,
+      }),
+      seccionCruzada(activas, {
+        titulo: 'Total comprado por mes y sucursal',
+        columna: 'Mes',
+        fila: (c) => String(c.fecha ?? '').slice(0, 7),
+        columnaClave: (c) => c.sucursal,
+        valor: total,
+        numFmt: IMPORTE,
+      }),
+      seccionPorGrupo(detalles, {
+        titulo: 'Productos más comprados',
+        columna: 'Producto',
+        clave: (d) => [d.codigo_producto, d.nombre_producto].filter(Boolean).join(' — '),
+        conteo: 'Líneas',
+        medidas: [
+          { header: 'Cantidad', numFmt: '#,##0.##', valor: (d) => Number(d.cantidad) || 0 },
+          { header: 'Importe', numFmt: IMPORTE, valor: (d) => Number(d.importe) || 0 },
+        ],
+        limite: 30,
+      }),
+    ],
+  }
 }
 
 export async function exportarComprasExcel(filters: CompraListFilters): Promise<void> {
@@ -181,6 +234,6 @@ export async function exportarComprasExcel(filters: CompraListFilters): Promise<
   }
   await downloadExcelWorkbook({
     filename: `compras_${hoyIsoLima()}`,
-    sheets: [...crearHojasCompras(compras)],
+    sheets: [crearResumenCompras(compras), ...crearHojasCompras(compras)],
   })
 }

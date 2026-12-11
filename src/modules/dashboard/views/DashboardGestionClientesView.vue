@@ -67,7 +67,8 @@
     <section>
       <AppTable
         :columns="columnasCxc"
-        :rows="cuentasPorCobrar"
+        :rows="cuentasPorCobrarPagina"
+        max-height="28rem"
         :loading="clientesQuery.isLoading.value"
         :show-actions="false"
         row-key="idCuenta"
@@ -93,6 +94,14 @@
             {{ formatCurrency(value as number) }}
           </span>
         </template>
+
+        <template #footer>
+          <AppPagination
+            v-model:pagina="paginaCxc"
+            v-model:limite="limiteCxc"
+            :total="totalCxc"
+          />
+        </template>
       </AppTable>
     </section>
   </div>
@@ -103,12 +112,13 @@ import AppExportExcelButton from '@/shared/components/ui/AppExportExcelButton.vu
 import { exportarFilasExcel } from '@/shared/utils/exportarListadoExcel'
 import { computed } from 'vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { AppBadge, AppSummaryCards, AppTable } from '@/shared/components'
+import { AppBadge, AppPagination, AppSummaryCards, AppTable } from '@/shared/components'
 import type { SummaryCardItem } from '@/shared/components/ui/AppSummaryCards.vue'
 import type { TableColumn } from '@/shared/interfaces/table.interface'
 import { ICONS } from '@/shared/constants/icons'
 import { PermisoBanderas } from '@/shared/constants/permissions'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
+import { usePaginacionLocal } from '@/shared/composables/usePaginacionLocal'
 import { formatCurrency } from '@/shared/utils/currency'
 import { displayDDMMYYYY } from '@/shared/utils/dateRange'
 import FiltrosActivosBadge from '@/modules/dashboard/components/FiltrosActivosBadge.vue'
@@ -260,6 +270,13 @@ const cuentasPorCobrar = computed<CuentaPorCobrarRow[]>(() => {
   return rows.sort((a, b) => b.diasRetraso - a.diasRetraso)
 })
 
+const {
+  pagina: paginaCxc,
+  limite: limiteCxc,
+  total: totalCxc,
+  filasPagina: cuentasPorCobrarPagina,
+} = usePaginacionLocal(cuentasPorCobrar, { reiniciarAl: clientesParams })
+
 const columnasCxc: TableColumn<CuentaPorCobrarRow>[] = [
   { key: 'cliente', label: 'Cliente' },
   { key: 'comprobante', label: 'N° comprobante' },
@@ -279,5 +296,9 @@ const exportarIndicadores = () => exportarFilasExcel(
   [['indicador', 'Indicador'], ['valor', 'Valor'], ['detalle', 'Detalle']],
 )
 
-const exportarTabla = () => exportarFilasExcel('Cuentas por cobrar del panel', cuentasPorCobrar.value, [['idCuenta', 'ID cuenta'], ['cliente', 'Cliente'], ['comprobante', 'Comprobante'], ['fechaEmision', 'Fecha emisión'], ['diasRetraso', 'Días de retraso', 'numero'], ['estadoPago', 'Estado'], ['montoSaldo', 'Saldo', 'numero']])
+const exportarTabla = () => exportarFilasExcel('Cuentas por cobrar del panel', cuentasPorCobrar.value, [['cliente', 'Cliente'], ['comprobante', 'Comprobante', 'texto'], ['fechaEmision', 'Fecha de emisión', 'fecha'], ['diasRetraso', 'Días de retraso', 'numero'], ['estadoPago', 'Estado'], ['montoSaldo', 'Saldo', 'importe']], {
+  resumen: {
+    agrupar: [['cliente', 'Cliente'], ['estadoPago', 'Estado']],
+  },
+})
 </script>

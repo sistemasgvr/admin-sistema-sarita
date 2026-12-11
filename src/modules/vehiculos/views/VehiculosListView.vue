@@ -148,6 +148,7 @@
 </template>
 
 <script setup lang="ts">
+import { nombreClienteRelacionado } from '@/modules/clientes/utils/exportExcelHelpers'
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
 
 import { computed, onMounted, ref, watch } from 'vue'
@@ -445,20 +446,23 @@ const exportarListado = () =>
     listar: vehiculosService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['placa', 'Placa'],
-      ['placa2', 'Placa2'],
-      ['nombre_tipo_vehiculo', 'Tipo vehiculo'],
+      ['placa', 'Placa', 'texto'],
+      ['placa2', 'Placa 2', 'texto'],
+      ['nombre_tipo_vehiculo', 'Tipo de vehículo'],
       ['marca', 'Marca'],
       ['modelo', 'Modelo'],
       ['anio', 'Año', 'numero'],
       ['color', 'Color'],
-      ['cliente_razon_social', 'Cliente: razón social'],
-      ['cliente_nombres', 'Cliente: nombres'],
-      ['cliente_apellido_paterno', 'Cliente: apellido paterno'],
-      ['cliente_apellido_materno', 'Cliente: apellido materno'],
-      ['cliente_numero_documento', 'Documento del cliente'],
+      [(r) => nombreClienteRelacionado(r), 'Cliente'],
+      ['cliente_numero_documento', 'Documento del cliente', 'texto'],
       ['estado', 'Estado', 'estado'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_tipo_vehiculo', 'Tipo de vehículo'],
+        ['marca', 'Marca'],
+        [(r) => nombreClienteRelacionado(r), 'Cliente'],
+      ],
+    },
   })
 </script>

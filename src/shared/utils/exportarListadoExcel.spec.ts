@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PaginatedResult } from '@/shared/api/interfaces/api.interface'
-vi.mock('@/shared/utils/exportExcel', () => ({ downloadExcel: vi.fn() }))
+vi.mock('@/shared/utils/exportExcel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/utils/exportExcel')>()),
+  downloadExcelWorkbook: vi.fn(),
+}))
 vi.mock('@/shared/composables/useToast', () => ({ toastInfo: vi.fn() }))
 import {
   columnasListadoExcel,
@@ -8,11 +11,18 @@ import {
   exportarListadoExcel,
   obtenerFilasExcel,
 } from './exportarListadoExcel'
-import { downloadExcel } from './exportExcel'
+import { downloadExcelWorkbook } from './exportExcel'
 import { toastInfo } from '@/shared/composables/useToast'
 
 function page<T>(data: T[], total: number, limite: number): PaginatedResult<T[]> {
   return { data, meta: { pagina: 1, total, limite } }
+}
+
+/** Filas de la hoja de detalle del libro descargado. */
+function filasDescargadas() {
+  const [opciones] = vi.mocked(downloadExcelWorkbook).mock.calls.at(-1)!
+  const detalle = opciones.sheets.find((h) => h.tipo !== 'resumen')
+  return detalle && 'rows' in detalle ? detalle.rows : undefined
 }
 
 const mockList = <T>() =>
@@ -59,9 +69,7 @@ describe('reportes simples de listados', () => {
       tamano: 1,
     })
     expect(listar.mock.calls.every(([f]) => !('limite' in f))).toBe(true)
-    expect(downloadExcel).toHaveBeenCalledWith(
-      expect.objectContaining({ rows: [{ numero: '000001' }, { numero: '000002' }] }),
-    )
+    expect(filasDescargadas()).toEqual([{ numero: '000001' }, { numero: '000002' }])
   })
 
   it('no mezcla filtros si el usuario cambia la pantalla durante la descarga', async () => {
@@ -89,7 +97,7 @@ describe('reportes simples de listados', () => {
         campos: [['id', 'ID']],
       }),
     ).rejects.toThrow('Sin conexión')
-    expect(downloadExcel).not.toHaveBeenCalled()
+    expect(downloadExcelWorkbook).not.toHaveBeenCalled()
   })
 
   it('rechaza resultados parciales aunque todas las solicitudes respondan', async () => {
@@ -99,7 +107,7 @@ describe('reportes simples de listados', () => {
     await expect(
       exportarListadoExcel({ nombre: 'Usuarios', listar, filtros: {}, campos: [['id', 'ID']] }),
     ).rejects.toThrow('incompleto')
-    expect(downloadExcel).not.toHaveBeenCalled()
+    expect(downloadExcelWorkbook).not.toHaveBeenCalled()
   })
 
   it('respeta los filtros locales de la vista sobre todas las páginas', async () => {
@@ -113,7 +121,7 @@ describe('reportes simples de listados', () => {
       campos: [['tipo', 'Tipo']],
       seleccionar: (r) => r.tipo !== 'NV',
     })
-    expect(downloadExcel).toHaveBeenCalledWith(expect.objectContaining({ rows: [{ tipo: '01' }] }))
+    expect(filasDescargadas()).toEqual([{ tipo: '01' }])
   })
 
   it('formatea fecha y hora, códigos de catálogo e importes de un movimiento', () => {
@@ -134,7 +142,8 @@ describe('reportes simples de listados', () => {
     expect(fecha!.value(row)).toEqual(new Date(Date.UTC(2026, 10, 4, 9, 8)))
     expect(fecha!.numFmt).toBe('dd/mm/yyyy hh:mm')
     expect(fecha!.width).toBeGreaterThanOrEqual(18)
-    expect(fechaConZona!.value(row)).toContain('9:08')
+    // 14:08 UTC = 09:08 en Lima.
+    expect(fechaConZona!.value(row)).toEqual(new Date(Date.UTC(2026, 10, 4, 9, 8)))
     expect(tipo!.value(row)).toBe('Salida préstamo')
     expect(tipo!.numFmt).toBeUndefined()
     expect(importe!.value(row)).toBe(125.4)
@@ -145,7 +154,7 @@ describe('reportes simples de listados', () => {
   it('no descarga un libro vacío', async () => {
     await exportarFilasExcel('Vacío', [], [])
     expect(toastInfo).toHaveBeenCalledOnce()
-    expect(downloadExcel).not.toHaveBeenCalled()
+    expect(downloadExcelWorkbook).not.toHaveBeenCalled()
   })
 
   it('conserva documentos/códigos, convierte montos y no incluye campos sin seleccionar', () => {
@@ -180,5 +189,53 @@ describe('reportes simples de listados', () => {
     const columns = columnasListadoExcel<{ monto: string | null }>([['monto', 'Monto', 'numero']])
     expect(columns[0]!.value({ monto: null })).toBe('')
     expect(columns[0]!.value({ monto: 'Sin dato' })).toBe('Sin dato')
+  })
+
+  it('arma la hoja Resumen con totales de importes y desgloses por grupo', async () => {
+    const listar = mockList<{ cliente: string; estado: string; total: number }>().mockResolvedValue(
+      page(
+        [
+          { cliente: 'Ana', estado: 'PAGADO', total: 10 },
+          { cliente: 'Ana', estado: 'PENDIENTE_PAGO', total: 5 },
+          { cliente: 'Luis', estado: 'PAGADO', total: 20 },
+        ],
+        3,
+        500,
+      ),
+    )
+    await exportarListadoExcel({
+      nombre: 'Ventas',
+      listar,
+      filtros: {},
+      campos: [
+        ['cliente', 'Cliente'],
+        ['estado', 'Estado'],
+        ['total', 'Total', 'importe'],
+      ],
+      resumen: { agrupar: [['estado', 'Estado']] },
+    })
+    const [opciones] = vi.mocked(downloadExcelWorkbook).mock.calls[0]!
+    const resumen = opciones.sheets[0]!
+    expect(resumen.tipo).toBe('resumen')
+    if (resumen.tipo !== 'resumen') return
+    expect(resumen.kpis).toEqual([
+      expect.objectContaining({ label: 'Registros', value: 3 }),
+      expect.objectContaining({ label: 'Total', value: 35 }),
+    ])
+    expect(resumen.secciones[0]!.filas).toEqual([
+      ['Pagado', 2, 30],
+      ['Pendiente pago', 1, 5],
+    ])
+    expect(opciones.sheets[1]!.name).toBe('Detalle')
+  })
+
+  it('admite columnas calculadas y formatea códigos de catálogo sin tocar series o códigos cortos', () => {
+    const row = { serie: 'F001', numero: '000042', tipo_recarga: 'RECARGA_PLANTA', unidad: 'NIU' }
+    const columns = columnasListadoExcel<typeof row>([
+      [(r) => `${r.serie}-${r.numero}`, 'Comprobante'],
+      ['tipo_recarga', 'Tipo de recarga'],
+      ['unidad', 'Unidad', 'lista'],
+    ])
+    expect(columns.map((c) => c.value(row))).toEqual(['F001-000042', 'Recarga planta', 'NIU'])
   })
 })

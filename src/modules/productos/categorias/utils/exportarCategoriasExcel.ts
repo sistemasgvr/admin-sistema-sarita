@@ -20,9 +20,10 @@ export async function exportarCategoriasExcel(
     sheets: [
       {
         name: 'Categorías',
+        titulo: 'Categorías de productos',
         rows,
         columns: [
-          { key: 'nombre', header: 'Nombre', width: 28, value: (r) => r.nombre },
+          { key: 'nombre', header: 'Categoría', width: 28, value: (r) => r.nombre },
           {
             key: 'descripcion',
             header: 'Descripción',
@@ -39,12 +40,15 @@ export async function exportarCategoriasExcel(
             key: 'total',
             header: 'Total subcategorías',
             width: 20,
+            total: 'suma',
+            numFmt: '#,##0',
             value: (r) => Number(r.total_sub_categorias ?? r.nombres_sub_categorias?.length ?? 0),
           },
           {
             key: 'estado',
             header: 'Estado',
             width: 12,
+            tono: 'auto',
             value: (r) => (r.estado === 1 ? 'Activo' : 'Inactivo'),
           },
         ],

@@ -130,6 +130,7 @@
 </template>
 
 <script setup lang="ts">
+import { contar, sumar } from '@/shared/utils/excelResumen'
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
 import { cajaService } from '@/modules/caja/services/caja.service'
 
@@ -240,20 +241,39 @@ const exportarListado = () =>
     listar: cajaService.listarSesiones,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['fecha', 'Fecha'],
+      ['fecha', 'Fecha', 'fecha'],
       ['nombreSucursal', 'Sucursal'],
       ['estadoCaja', 'Estado de caja'],
-      ['montoInicial', 'Monto inicial', 'numero'],
-      ['montoEfectivoContado', 'Monto efectivo contado', 'numero'],
-      ['montoEsperado', 'Monto esperado', 'numero'],
-      ['diferencia', 'Diferencia', 'numero'],
-      ['usuarioApertura', 'Usuario apertura'],
-      ['fechaApertura', 'Fecha apertura'],
-      ['usuarioCierre', 'Usuario cierre'],
-      ['fechaCierre', 'Fecha cierre'],
-      ['observacionApertura', 'Observacion apertura'],
-      ['observacionCierre', 'Observacion cierre'],
+      ['usuarioApertura', 'Abierta por'],
+      ['fechaApertura', 'Apertura', 'fechaHora'],
+      ['usuarioCierre', 'Cerrada por'],
+      ['fechaCierre', 'Cierre', 'fechaHora'],
+      ['montoInicial', 'Monto inicial', 'importe'],
+      ['montoEsperado', 'Monto esperado', 'importe'],
+      ['montoEfectivoContado', 'Efectivo contado', 'importe'],
+      ['diferencia', 'Diferencia', 'importe'],
+      ['observacionApertura', 'Observación de apertura'],
+      ['observacionCierre', 'Observación de cierre'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombreSucursal', 'Sucursal'],
+        ['estadoCaja', 'Estado de caja'],
+      ],
+      kpis: (rows) => [
+        {
+          label: 'Cajas con faltante',
+          value: contar(rows, (r) => Number(r.diferencia) < 0),
+          tono: 'alerta',
+          detalle: `${sumar(rows.filter((r) => Number(r.diferencia) < 0), (r) => r.diferencia)} en total`,
+        },
+        {
+          label: 'Cajas con sobrante',
+          value: contar(rows, (r) => Number(r.diferencia) > 0),
+          tono: 'aviso',
+          detalle: `${sumar(rows.filter((r) => Number(r.diferencia) > 0), (r) => r.diferencia)} en total`,
+        },
+      ],
+    },
   })
 </script>

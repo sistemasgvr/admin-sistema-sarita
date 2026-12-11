@@ -148,6 +148,7 @@
 </template>
 
 <script setup lang="ts">
+import { nombreClienteRelacionado } from '@/modules/clientes/utils/exportExcelHelpers'
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
 import { direccionesService } from '@/modules/direcciones/services/direcciones.service'
 
@@ -411,21 +412,23 @@ const exportarListado = () =>
     listar: direccionesService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['cliente_razon_social', 'Cliente: razón social'],
-      ['cliente_nombres', 'Cliente: nombres'],
-      ['cliente_apellido_paterno', 'Cliente: apellido paterno'],
-      ['cliente_apellido_materno', 'Cliente: apellido materno'],
-      ['cliente_numero_documento', 'Documento del cliente'],
+      [(r) => nombreClienteRelacionado(r), 'Cliente'],
+      ['cliente_numero_documento', 'Documento del cliente', 'texto'],
       ['descripcion', 'Descripción'],
-      ['direccion', 'Direccion'],
+      ['direccion', 'Dirección'],
       ['nombre_distrito', 'Distrito'],
       ['nombre_provincia', 'Provincia'],
       ['nombre_departamento', 'Departamento'],
-      ['nombre_pais', 'Pais'],
       ['referencia', 'Referencia'],
-      ['es_principal', 'Es principal'],
+      ['es_principal', 'Principal', 'siNo'],
       ['estado', 'Estado', 'estado'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_departamento', 'Departamento'],
+        ['nombre_provincia', 'Provincia'],
+        ['nombre_distrito', 'Distrito'],
+      ],
+    },
   })
 </script>

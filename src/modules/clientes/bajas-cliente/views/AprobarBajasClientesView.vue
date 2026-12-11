@@ -274,6 +274,7 @@
 </template>
 
 <script setup lang="ts">
+import { nombreClienteRelacionado } from '@/modules/clientes/utils/exportExcelHelpers'
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
 import { bajasClienteService } from '@/modules/clientes/bajas-cliente/services/bajas-cliente.service'
 
@@ -622,20 +623,23 @@ const exportarListado = () =>
     listar: bajasClienteService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['cliente_razon_social', 'Cliente: razón social'],
-      ['cliente_nombres', 'Cliente: nombres'],
-      ['cliente_apellido_paterno', 'Cliente: apellido paterno'],
-      ['cliente_apellido_materno', 'Cliente: apellido materno'],
-      ['cliente_numero_documento', 'Documento del cliente'],
-      ['nombre_tipo_solicitud', 'Tipo solicitud'],
-      ['nombre_motivo_baja', 'Motivo baja'],
-      ['motivo_detalle', 'Motivo detalle'],
+      [(r) => nombreClienteRelacionado(r), 'Cliente'],
+      ['cliente_numero_documento', 'Documento del cliente', 'texto'],
+      ['nombre_tipo_solicitud', 'Tipo de solicitud'],
+      ['nombre_motivo_baja', 'Motivo'],
+      ['motivo_detalle', 'Detalle del motivo'],
       ['nombre_estado_aprobacion', 'Estado de aprobación'],
-      ['nombre_usuario_solicita', 'Solicitante'],
+      ['nombre_usuario_solicita', 'Solicitado por'],
+      ['fecha_creacion', 'Fecha de solicitud', 'fechaHora'],
       ['nombre_usuario_autoriza', 'Autorizado por'],
-      ['fecha_autorizacion', 'Fecha autorizacion'],
-      ['fecha_creacion', 'Fecha creación'],
+      ['fecha_autorizacion', 'Fecha de autorización', 'fechaHora'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_estado_aprobacion', 'Estado de aprobación'],
+        ['nombre_tipo_solicitud', 'Tipo de solicitud'],
+        ['nombre_motivo_baja', 'Motivo'],
+      ],
+    },
   })
 </script>

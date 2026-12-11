@@ -415,7 +415,6 @@ export interface EfectoPosBajaPayload {
   montoVenta?: number
   observacion?: string
   fechaBaja?: string
-  aprobar?: boolean
 }
 
 export interface EfectosPosPayload {

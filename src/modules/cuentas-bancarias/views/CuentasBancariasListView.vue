@@ -148,6 +148,7 @@
 </template>
 
 <script setup lang="ts">
+import { nombreClienteRelacionado } from '@/modules/clientes/utils/exportExcelHelpers'
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
 import { cuentasBancariasService } from '@/modules/cuentas-bancarias/services/cuentas-bancarias.service'
 
@@ -399,23 +400,24 @@ const exportarListado = () =>
     listar: cuentasBancariasService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['cliente_razon_social', 'Cliente: razón social'],
-      ['cliente_nombres', 'Cliente: nombres'],
-      ['cliente_apellido_paterno', 'Cliente: apellido paterno'],
-      ['cliente_apellido_materno', 'Cliente: apellido materno'],
-      ['cliente_numero_documento', 'Documento del cliente'],
-      ['ambito', 'Ambito'],
+      [(r) => (r.ambito === 'EMPRESA' ? r.empresa_razon_social || 'Empresa' : nombreClienteRelacionado(r)), 'Titular del registro'],
+      [(r) => (r.ambito === 'EMPRESA' ? '' : r.cliente_numero_documento), 'Documento', 'texto'],
+      ['ambito', 'Ámbito'],
       ['alias', 'Alias'],
-      ['empresa_razon_social', 'Empresa razon social'],
       ['nombre_banco', 'Banco'],
-      ['nombre_tipo_cuenta', 'Tipo cuenta'],
-      ['titular', 'Titular'],
-      ['numero_cuenta', 'Número cuenta'],
-      ['numero_cuenta_interbancaria', 'CCI'],
-      ['telefono_billetera', 'Teléfono billetera'],
-      ['es_principal', 'Es principal'],
+      ['nombre_tipo_cuenta', 'Tipo de cuenta'],
+      ['titular', 'Titular de la cuenta'],
+      ['numero_cuenta', 'N° de cuenta', 'texto'],
+      ['numero_cuenta_interbancaria', 'CCI', 'texto'],
+      ['telefono_billetera', 'Teléfono billetera', 'texto'],
+      ['es_principal', 'Principal', 'siNo'],
       ['estado', 'Estado', 'estado'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_banco', 'Banco'],
+        ['ambito', 'Ámbito'],
+      ],
+    },
   })
 </script>

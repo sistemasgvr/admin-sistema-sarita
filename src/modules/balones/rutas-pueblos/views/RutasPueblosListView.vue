@@ -150,6 +150,7 @@
 
 <script setup lang="ts">
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
+import { contar, sumar } from '@/shared/utils/excelResumen'
 import { rutasPueblosService } from '@/modules/balones/rutas-pueblos/services/rutas-pueblos.service'
 
 import { computed, ref, watch } from 'vue'
@@ -412,18 +413,35 @@ const exportarListado = () =>
     listar: rutasPueblosService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['fecha', 'Fecha'],
+      ['fecha', 'Fecha', 'fecha'],
       ['nombre_almacen', 'Almacén'],
       ['nombre_chofer', 'Chofer'],
-      ['nombre_usuario_responsable', 'Usuario responsable'],
+      ['nombre_usuario_responsable', 'Responsable'],
       ['nombre_estado', 'Estado'],
-      ['total_cilindros', 'Total cilindros', 'numero'],
-      ['total_retornados', 'Total retornados', 'numero'],
-      ['m3_reportado_ventas', 'm³ reportado en ventas', 'numero'],
+      ['total_cilindros', 'Cilindros salidos', 'cantidad'],
+      ['total_retornados', 'Cilindros retornados', 'cantidad'],
+      ['m3_reportado_ventas', 'm³ vendidos (reportado)', 'numero'],
       ['m3_calculado', 'm³ calculado', 'numero'],
       ['descuadre_m3', 'Descuadre (m³)', 'numero'],
       ['observacion', 'Observación'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_estado', 'Estado'],
+        ['nombre_chofer', 'Chofer'],
+        ['nombre_almacen', 'Almacén'],
+      ],
+      kpis: (rows) => [
+        { label: 'Cilindros salidos', value: sumar(rows, (r) => r.total_cilindros), tono: 'info' },
+        { label: 'Cilindros retornados', value: sumar(rows, (r) => r.total_retornados), tono: 'exito' },
+        { label: 'm³ vendidos (reportado)', value: sumar(rows, (r) => r.m3_reportado_ventas), tono: 'info' },
+        {
+          label: 'Rutas con descuadre',
+          value: contar(rows, (r) => Math.abs(Number(r.descuadre_m3) || 0) > 0),
+          tono: 'alerta',
+          detalle: `${sumar(rows, (r) => r.descuadre_m3)} m³ de descuadre acumulado`,
+        },
+      ],
+    },
   })
 </script>

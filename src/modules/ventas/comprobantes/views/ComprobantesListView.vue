@@ -211,6 +211,7 @@
 </template>
 
 <script setup lang="ts">
+import { seccionPorGrupo } from '@/shared/utils/excelResumen'
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
 
 import { computed, ref, watch } from 'vue'
@@ -955,18 +956,34 @@ const exportarListado = () =>
         nombre: row.nombre_tipo_comprobante,
       }),
     campos: [
-      ['id', 'ID'],
-      ['nombre_tipo_comprobante', 'Tipo comprobante'],
-      ['serie', 'Serie'],
-      ['numero', 'Número'],
-      ['fecha', 'Fecha'],
-      ['fecha_venta', 'Fecha de venta'],
-      ['fecha_emision_cpe', 'Fecha emisión cpe'],
+      ['nombre_tipo_comprobante', 'Tipo de comprobante'],
+      [(r) => [r.serie, r.numero].filter(Boolean).join('-'), 'Comprobante'],
+      ['fecha', 'Fecha de emisión', 'fecha'],
+      ['fecha_venta', 'Fecha de venta', 'fecha'],
       ['nombre_cliente', 'Cliente'],
-      ['documento_cliente', 'Documento cliente'],
-      ['total_importe', 'Total', 'numero'],
+      ['documento_cliente', 'Documento del cliente', 'texto'],
+      ['total_importe', 'Total', 'importe'],
       ['nombre_estado', 'Estado'],
       ['nombre_estado_sunat', 'Estado SUNAT'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_tipo_comprobante', 'Tipo de comprobante'],
+        ['nombre_estado', 'Estado'],
+        ['nombre_estado_sunat', 'Estado SUNAT'],
+        [(r) => String(r.fecha_venta ?? r.fecha ?? '').slice(0, 7), 'Mes'],
+      ],
+      secciones: (rows) => [
+        seccionPorGrupo(rows, {
+          titulo: 'Principales clientes',
+          columna: 'Cliente',
+          clave: (r) => r.nombre_cliente,
+          conteo: 'Comprobantes',
+          medidas: [{ header: 'Total', numFmt: '#,##0.00', valor: (r) => Number(r.total_importe) || 0 }],
+          ordenarPor: 'medida',
+          limite: 30,
+        }),
+      ],
+    },
   })
 </script>

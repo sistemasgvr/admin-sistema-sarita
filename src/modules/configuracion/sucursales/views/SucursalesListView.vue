@@ -233,10 +233,9 @@ const exportarListado = () =>
     listar: sucursalesService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['codigo', 'Código'],
-      ['nombre', 'Nombre'],
-      ['direccion', 'Direccion'],
+      ['codigo', 'Código', 'texto'],
+      ['nombre', 'Sucursal'],
+      ['direccion', 'Dirección'],
       ['estado', 'Estado', 'estado'],
     ],
   })

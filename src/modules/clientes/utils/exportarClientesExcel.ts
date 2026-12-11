@@ -1,4 +1,6 @@
 import { downloadExcelWorkbook, type ExcelColumn } from '@/shared/utils/exportExcel'
+import { contar, seccionCruzada, seccionPorGrupo } from '@/shared/utils/excelResumen'
+import { fechaExcel } from '@/shared/utils/exportarListadoExcel'
 import { toastInfo } from '@/shared/composables/useToast'
 import { clientesService } from '@/modules/clientes/services/clientes.service'
 import { getClienteNombrePrincipal } from '@/modules/clientes/utils/clienteNombre'
@@ -100,7 +102,7 @@ const clienteColumns: ExcelColumn<ClienteRow>[] = [
   { key: 'provincia', header: 'Provincia', width: 16, value: (r) => r.provincia },
   { key: 'departamento', header: 'Departamento', width: 16, value: (r) => r.departamento },
   { key: 'pais', header: 'País', width: 12, value: (r) => r.pais },
-  { key: 'estado', header: 'Estado', width: 10, value: (r) => r.estado },
+  { key: 'estado', header: 'Estado', width: 10, tono: 'auto', value: (r) => r.estado },
 ]
 
 const direccionColumns: ExcelColumn<DireccionRow>[] = [
@@ -145,13 +147,13 @@ const choferColumns: ExcelColumn<ChoferRow>[] = [
     key: 'fechaEmision',
     header: 'F. emisión',
     width: 14,
-    value: (r) => r.fechaEmision?.slice(0, 10),
+    value: (r) => fechaExcel(r.fechaEmision),
   },
   {
     key: 'fechaVencimiento',
     header: 'F. vencimiento',
     width: 14,
-    value: (r) => r.fechaVencimiento?.slice(0, 10),
+    value: (r) => fechaExcel(r.fechaVencimiento),
   },
   { key: 'estado', header: 'Estado', width: 10, value: (r) => r.estado },
 ]
@@ -327,10 +329,66 @@ export async function exportarClientesExcel(filters: ClienteListFilters): Promis
   )
 
   const fecha = new Date().toISOString().slice(0, 10)
+  const cuenta = (lista: { id_cliente?: number | null }[]) => {
+    const m = new Map<number, number>()
+    for (const r of lista) if (r.id_cliente != null) m.set(r.id_cliente, (m.get(r.id_cliente) ?? 0) + 1)
+    return m
+  }
+  const vehiculosPorCliente = cuenta(relacionados.vehiculos)
+  const choferesPorCliente = cuenta(relacionados.choferes)
+  const direccionesPorCliente = cuenta(relacionados.direcciones)
 
   await downloadExcelWorkbook({
     filename: `clientes_${fecha}`,
     sheets: [
+      {
+        tipo: 'resumen',
+        name: 'Resumen',
+        titulo: 'Clientes — Resumen',
+        kpis: [
+          { label: 'Clientes', value: clientes.length, tono: 'info' },
+          { label: 'Activos', value: contar(clientes, (c) => c.estado === 1), tono: 'exito' },
+          { label: 'Inactivos', value: contar(clientes, (c) => c.estado !== 1), tono: 'neutro' },
+          {
+            label: 'Sin teléfono ni correo',
+            value: contar(clientes, (c) => !c.telefono && !c.email),
+            tono: 'aviso',
+            detalle: 'Clientes sin datos de contacto',
+          },
+          { label: 'Direcciones', value: relacionados.direcciones.length, tono: 'info' },
+          { label: 'Vehículos', value: relacionados.vehiculos.length, tono: 'info' },
+          { label: 'Choferes', value: relacionados.choferes.length, tono: 'info' },
+          { label: 'Cuentas bancarias', value: relacionados.cuentasBancarias.length, tono: 'info' },
+        ],
+        secciones: [
+          seccionCruzada(clientes, {
+            titulo: 'Clientes por tipo y estado',
+            columna: 'Tipo de cliente',
+            fila: (c) => c.nombre_tipo_cliente,
+            columnaClave: (c) => estadoTexto(c.estado),
+            ordenColumnas: ['Activo', 'Inactivo'],
+          }),
+          seccionPorGrupo(clientes, { titulo: 'Por tipo de persona', columna: 'Tipo de persona', clave: (c) => c.nombre_tipo_persona }),
+          seccionPorGrupo(clientes, { titulo: 'Por departamento', columna: 'Departamento', clave: (c) => c.nombre_departamento }),
+          seccionPorGrupo(clientes, {
+            titulo: 'Por distrito',
+            columna: 'Distrito',
+            clave: (c) => [c.nombre_distrito, c.nombre_provincia].filter(Boolean).join(', '),
+            limite: 30,
+          }),
+          {
+            titulo: 'Clientes con más vehículos y choferes',
+            columnas: [{ header: 'Cliente' }, { header: 'Vehículos' }, { header: 'Choferes' }, { header: 'Direcciones' }],
+            filas: clientes
+              .map((c) => [getClienteNombrePrincipal(c), vehiculosPorCliente.get(c.id) ?? 0, choferesPorCliente.get(c.id) ?? 0, direccionesPorCliente.get(c.id) ?? 0] as [string, number, number, number])
+              .filter((f) => f[1] + f[2] > 0)
+              .sort((a, b) => b[1] + b[2] - (a[1] + a[2]))
+              .slice(0, 30),
+            total: true,
+            vacio: 'Ningún cliente tiene vehículos ni choferes registrados.',
+          },
+        ],
+      },
       {
         name: 'Clientes',
         columns: clienteColumns,

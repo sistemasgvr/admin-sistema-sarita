@@ -552,19 +552,23 @@ const exportarListado = () =>
     listar: comprobantesService.listar,
     filtros: { ...filters.value, idTipoComprobante: idTipoNotaCredito.value ?? -1 },
     campos: [
-      ['id', 'ID'],
-      ['serie', 'Serie'],
-      ['numero', 'Número'],
-      ['fecha', 'Fecha'],
+      [(r) => [r.serie, r.numero].filter(Boolean).join('-'), 'Nota de crédito'],
+      ['fecha', 'Fecha', 'fecha'],
       ['nombre_cliente', 'Cliente'],
-      ['documento_cliente', 'Documento cliente'],
-      ['serie_comprobante_origen', 'Serie comprobante origen'],
-      ['numero_comprobante_origen', 'Número comprobante origen'],
-      ['nombre_motivo_nota', 'Motivo nota'],
-      ['total_importe', 'Total', 'numero'],
+      ['documento_cliente', 'Documento del cliente', 'texto'],
+      [(r) => [r.serie_comprobante_origen, r.numero_comprobante_origen].filter(Boolean).join('-'), 'Comprobante afectado'],
+      ['nombre_motivo_nota', 'Motivo'],
+      ['total_importe', 'Total', 'importe'],
       ['nombre_estado', 'Estado'],
       ['nombre_estado_sunat', 'Estado SUNAT'],
       ['motivo_rechazo_sunat', 'Motivo de rechazo SUNAT'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_motivo_nota', 'Motivo'],
+        ['nombre_estado_sunat', 'Estado SUNAT'],
+        ['nombre_cliente', 'Cliente'],
+      ],
+    },
   })
 </script>

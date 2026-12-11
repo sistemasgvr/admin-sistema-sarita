@@ -21,7 +21,7 @@
         <AppInspectPopover :title="nombreCliente(cliente)">
           <RouterLink
             :to="{ name: 'admin-finanzas', query: { idCliente: cliente.idCliente } }"
-            class="group block rounded-lg -mx-1.5 px-1.5 py-0.5 transition hover:bg-gray-50 dark:hover:bg-white/5"
+            class="group block min-w-0 flex-1 rounded-lg -mx-1.5 px-1.5 py-0.5 transition hover:bg-gray-50 dark:hover:bg-white/5"
           >
             <div class="mb-1.5 flex items-center justify-between gap-3">
               <p class="truncate text-theme-sm font-medium text-gray-700 group-hover:underline dark:text-gray-200">

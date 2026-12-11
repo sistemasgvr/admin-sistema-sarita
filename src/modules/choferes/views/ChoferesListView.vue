@@ -148,6 +148,8 @@
 </template>
 
 <script setup lang="ts">
+import { diasHasta } from '@/shared/utils/excelResumen'
+import { nombreClienteRelacionado } from '@/modules/clientes/utils/exportExcelHelpers'
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
 
 import { computed, onMounted, ref, watch } from 'vue'
@@ -448,21 +450,22 @@ const exportarListado = () =>
     listar: choferesService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['nombres', 'Nombres'],
-      ['apellido_paterno', 'Apellido paterno'],
-      ['apellido_materno', 'Apellido materno'],
+      [(r) => [r.nombres, r.apellido_paterno, r.apellido_materno].filter(Boolean).join(' '), 'Chofer'],
       ['nombre_tipo_documento', 'Tipo de documento'],
-      ['numero_documento', 'Número documento'],
-      ['cliente_razon_social', 'Cliente: razón social'],
-      ['cliente_nombres', 'Cliente: nombres'],
-      ['cliente_apellido_paterno', 'Cliente: apellido paterno'],
-      ['cliente_apellido_materno', 'Cliente: apellido materno'],
-      ['cliente_numero_documento', 'Documento del cliente'],
-      ['telefono', 'Teléfono'],
-      ['codigo_licencia', 'Código licencia'],
-      ['fecha_vencimiento', 'Fecha vencimiento'],
+      ['numero_documento', 'N° de documento', 'texto'],
+      ['telefono', 'Teléfono', 'texto'],
+      ['codigo_licencia', 'Licencia', 'texto'],
+      ['fecha_vencimiento', 'Vencimiento de licencia', 'fecha'],
+      [(r) => { const d = diasHasta(r.fecha_vencimiento); return d == null ? 'Sin fecha' : d < 0 ? 'Vencida' : d <= 30 ? 'Por vencer' : 'Vigente' }, 'Situación de licencia'],
+      [(r) => nombreClienteRelacionado(r), 'Cliente'],
+      ['cliente_numero_documento', 'Documento del cliente', 'texto'],
       ['estado', 'Estado', 'estado'],
     ],
+    resumen: {
+      agrupar: [
+        [(r) => { const d = diasHasta(r.fecha_vencimiento); return d == null ? 'Sin fecha' : d < 0 ? 'Vencida' : d <= 30 ? 'Por vencer' : 'Vigente' }, 'Situación de licencia'],
+        [(r) => nombreClienteRelacionado(r), 'Cliente'],
+      ],
+    },
   })
 </script>

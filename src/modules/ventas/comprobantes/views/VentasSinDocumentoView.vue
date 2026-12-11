@@ -562,15 +562,19 @@ const exportarListado = () =>
     listar: comprobantesService.listar,
     filtros: { ...filters.value, idTipoComprobante: idTipoNotaVenta.value ?? -1 },
     campos: [
-      ['id', 'ID'],
-      ['serie', 'Serie'],
-      ['numero', 'Número'],
-      ['fecha', 'Fecha'],
+      [(r) => [r.serie, r.numero].filter(Boolean).join('-'), 'N° de venta'],
+      ['fecha', 'Fecha', 'fecha'],
       ['nombre_cliente', 'Cliente'],
-      ['documento_cliente', 'Documento cliente'],
-      ['total_importe', 'Total', 'numero'],
+      ['documento_cliente', 'Documento del cliente', 'texto'],
+      ['total_importe', 'Total', 'importe'],
       ['nombre_estado', 'Estado'],
-      ['nombre_estado_sunat', 'Estado SUNAT'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_estado', 'Estado'],
+        [(r) => String(r.fecha ?? '').slice(0, 7), 'Mes'],
+        ['nombre_cliente', 'Cliente'],
+      ],
+    },
   })
 </script>

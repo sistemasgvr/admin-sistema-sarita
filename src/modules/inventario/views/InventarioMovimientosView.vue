@@ -159,7 +159,8 @@
 </template>
 
 <script setup lang="ts">
-import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
+import { seccionCruzada } from '@/shared/utils/excelResumen'
+import { exportarListadoExcel, textoLista } from '@/shared/utils/exportarListadoExcel'
 import { inventarioMovimientosService } from '@/modules/inventario/services/inventario-movimientos.service'
 
 import { computed, ref, watch } from 'vue'
@@ -388,26 +389,43 @@ const exportarListado = () =>
     campos: [
       ['fecha', 'Fecha', 'fechaHora'],
       ['naturaleza', 'Naturaleza', 'lista'],
-      ['nombre_tipo_movimiento', 'Tipo movimiento', 'lista'],
-      ['nombre_tipo_producto', 'Tipo producto'],
-      ['codigo_producto', 'Código producto'],
+      ['nombre_tipo_movimiento', 'Tipo de movimiento', 'lista'],
+      ['nombre_tipo_producto', 'Tipo de producto', 'lista'],
+      ['codigo_producto', 'Código', 'texto'],
       ['nombre_producto', 'Producto'],
-      ['numero_serie_balon', 'Serie balón'],
+      ['numero_serie_balon', 'Serie cilindro', 'texto'],
       ['cantidad', 'Cantidad', 'numero'],
-      ['nombre_unidad_medida', 'Unidad medida', 'lista'],
+      ['nombre_unidad_medida', 'Unidad', 'lista'],
       ['nombre_almacen_origen', 'Almacén origen'],
       ['nombre_almacen_destino', 'Almacén destino'],
-      ['numero_documento_cliente', 'Doc. cliente'],
-      ['nombre_cliente', 'Cliente'],
       ['stock_anterior', 'Stock anterior', 'numero'],
       ['stock_nuevo', 'Stock nuevo', 'numero'],
-      ['nombre_tipo_documento_origen', 'Tipo documento', 'lista'],
-      ['codigo_documento_origen', 'Documento'],
-      ['importe_linea', 'Importe línea', 'importe'],
-      ['total_documento', 'Total documento', 'importe'],
+      ['nombre_cliente', 'Cliente'],
+      ['numero_documento_cliente', 'Doc. cliente', 'texto'],
+      ['nombre_tipo_documento_origen', 'Tipo de documento', 'lista'],
+      ['codigo_documento_origen', 'Documento', 'texto'],
+      ['importe_linea', 'Importe', 'importe'],
       ['moneda_documento', 'Moneda'],
       ['glosa', 'Glosa'],
       ['nombre_usuario_creacion', 'Usuario'],
     ],
+    resumen: {
+      agrupar: [
+        ['naturaleza', 'Naturaleza'],
+        ['nombre_tipo_movimiento', 'Tipo de movimiento'],
+      ],
+      secciones: (rows) => [
+        seccionCruzada(rows, {
+          titulo: 'Cantidad movida por producto',
+          nota: 'Suma de cantidades por naturaleza del movimiento (entrada / salida / traslado).',
+          columna: 'Producto',
+          fila: (r) => [r.codigo_producto, r.nombre_producto].filter(Boolean).join(' — '),
+          columnaClave: (r) => textoLista(r.naturaleza),
+          valor: (r) => Number(r.cantidad) || 0,
+          numFmt: '#,##0.##',
+          limite: 50,
+        }),
+      ],
+    },
   })
 </script>

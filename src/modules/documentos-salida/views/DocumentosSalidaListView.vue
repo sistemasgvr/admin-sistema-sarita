@@ -197,6 +197,7 @@
 </template>
 
 <script setup lang="ts">
+import { seccionPorGrupo, sumar } from '@/shared/utils/excelResumen'
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
 
 import { computed, ref, watch } from 'vue'
@@ -605,26 +606,48 @@ const exportarListado = () =>
     listar: documentosSalidaService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['numero', 'Número'],
-      ['nombre_tipo_orden', 'Tipo orden'],
-      ['fecha', 'Fecha'],
-      ['fecha_traslado', 'Fecha traslado'],
-      ['fecha_llegada_almacen', 'Fecha llegada almacén'],
-      ['nombre_estado_ciclo', 'Estado ciclo'],
+      ['numero', 'N° documento', 'texto'],
+      [(r) => [r.serie, r.numero_sunat].filter(Boolean).join('-'), 'Guía SUNAT'],
+      ['nombre_tipo_orden', 'Tipo de orden'],
+      ['fecha', 'Fecha', 'fecha'],
+      ['fecha_traslado', 'Traslado', 'fecha'],
+      ['fecha_llegada_almacen', 'Llegada a almacén', 'fecha'],
+      ['nombre_estado_ciclo', 'Estado'],
       ['nombre_estado_sunat', 'Estado SUNAT'],
-      ['serie', 'Serie'],
-      ['numero_sunat', 'Número sunat'],
-      ['nombre_cliente', 'Cliente'],
-      ['nombre_proveedor', 'Proveedor'],
+      [(r) => r.nombre_cliente || r.nombre_proveedor, 'Cliente / proveedor'],
       ['nombre_sucursal', 'Sucursal'],
-      ['nombre_almacen', 'Almacén'],
+      ['nombre_almacen', 'Almacén origen'],
       ['nombre_almacen_destino', 'Almacén destino'],
       ['nombre_almacen_retorno', 'Almacén retorno'],
-      ['total_items', 'Total items', 'numero'],
-      ['total_cilindros', 'Total cilindros', 'numero'],
-      ['total_productos', 'Total productos', 'numero'],
+      ['total_cilindros', 'Cilindros', 'cantidad'],
+      ['total_productos', 'Productos', 'cantidad'],
+      ['total_items', 'Ítems', 'cantidad'],
       ['observaciones', 'Observaciones'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_tipo_orden', 'Tipo de orden'],
+        ['nombre_estado_ciclo', 'Estado'],
+        ['nombre_estado_sunat', 'Estado SUNAT'],
+        ['nombre_almacen', 'Almacén origen'],
+      ],
+      kpis: (rows) => [
+        { label: 'Cilindros movidos', value: sumar(rows, (r) => r.total_cilindros), tono: 'info' },
+        { label: 'Productos movidos', value: sumar(rows, (r) => r.total_productos), tono: 'info' },
+      ],
+      secciones: (rows) => [
+        seccionPorGrupo(rows, {
+          titulo: 'Por cliente / proveedor',
+          columna: 'Cliente / proveedor',
+          clave: (r) => r.nombre_cliente || r.nombre_proveedor,
+          conteo: 'Documentos',
+          medidas: [
+            { header: 'Cilindros', valor: (r) => Number(r.total_cilindros) || 0 },
+            { header: 'Productos', valor: (r) => Number(r.total_productos) || 0 },
+          ],
+          limite: 30,
+        }),
+      ],
+    },
   })
 </script>

@@ -422,20 +422,24 @@ const exportarListado = () =>
     listar: trabajadoresService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['nombres', 'Nombres'],
-      ['apellido_paterno', 'Apellido paterno'],
-      ['apellido_materno', 'Apellido materno'],
+      [(r) => [r.nombres, r.apellido_paterno, r.apellido_materno].filter(Boolean).join(' '), 'Trabajador'],
       ['nombre_tipo_documento', 'Tipo de documento'],
-      ['numero_documento', 'Número documento'],
-      ['nombre_area', 'Area'],
+      ['numero_documento', 'N° de documento', 'texto'],
+      ['nombre_area', 'Área'],
       ['nombre_cargo', 'Cargo'],
       ['correo', 'Correo'],
-      ['fecha_nacimiento', 'Fecha nacimiento'],
+      ['fecha_nacimiento', 'Fecha de nacimiento', 'fecha'],
       ['edad', 'Edad', 'numero'],
-      ['fecha_inicio', 'Fecha inicio'],
-      ['fecha_cese', 'Fecha cese'],
+      ['fecha_inicio', 'Fecha de ingreso', 'fecha'],
+      ['fecha_cese', 'Fecha de cese', 'fecha'],
       ['estado', 'Estado', 'estado'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_area', 'Área'],
+        ['nombre_cargo', 'Cargo'],
+        [(r) => (r.estado === 1 ? 'Activo' : 'Inactivo'), 'Estado'],
+      ],
+    },
   })
 </script>

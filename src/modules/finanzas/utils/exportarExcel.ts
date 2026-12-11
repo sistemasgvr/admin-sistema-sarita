@@ -1,64 +1,63 @@
-import ExcelJS from 'exceljs'
 import { finanzasService } from '@/modules/finanzas/services/finanzas.service'
-import type { TipoCuenta } from '@/modules/finanzas/interfaces/cuenta.interface'
-import { formatListDate } from '@/shared/utils/date'
+import type { CuentaFinanciera, TipoCuenta } from '@/modules/finanzas/interfaces/cuenta.interface'
+import type { Garantia, GarantiaListFilters } from '@/modules/finanzas/interfaces/garantia.interface'
+import { hoyIsoLima } from '@/shared/utils/date'
+import { diasHasta, seccionCruzada, seccionPorGrupo, sumar } from '@/shared/utils/excelResumen'
+import { downloadExcelWorkbook, fetchAllPages, FORMATOS_EXCEL, type ExcelTono } from '@/shared/utils/exportExcel'
+import { fechaExcel, textoLista } from '@/shared/utils/exportarListadoExcel'
 
 interface RangoFechas {
   desde?: string
   hasta?: string
 }
 
-/** Fuerza descarga del workbook con el nombre indicado. */
-async function descargar(workbook: ExcelJS.Workbook, nombreArchivo: string) {
-  const buf = await workbook.xlsx.writeBuffer()
-  const blob = new Blob([buf], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nombreArchivo
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-}
+const IMPORTE = FORMATOS_EXCEL.importe
+const n = (v: unknown) => Number(v ?? 0) || 0
 
-/** Estiliza el encabezado de una hoja. */
-function estilarEncabezado(ws: ExcelJS.Worksheet) {
-  const row = ws.getRow(1)
-  row.font = { bold: true, color: { argb: 'FFFFFFFF' } }
-  row.fill = {
-    type: 'pattern',
-    pattern: 'solid',
-    fgColor: { argb: 'FF10B981' },
-  }
-  row.alignment = { vertical: 'middle', horizontal: 'left' }
-  row.height = 22
-}
-
-function fechaHoyISO(): string {
-  return new Date().toISOString().slice(0, 10)
+function notaRango(rango: RangoFechas, extra?: string): string {
+  const f = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
+  const partes = [
+    rango.desde || rango.hasta
+      ? `Emitidas ${rango.desde ? `desde ${f(rango.desde)}` : ''}${rango.hasta ? ` hasta ${f(rango.hasta)}` : ''}`
+      : 'Todas las fechas',
+    extra,
+  ]
+  return partes.filter(Boolean).join('  ·  ')
 }
 
 /* ==================== Cuentas por Cobrar / Pagar ==================== */
 
-export async function exportarCuentasExcel(tipo: TipoCuenta, rango: RangoFechas) {
-  const fechaCorte = rango.hasta || fechaHoyISO()
-  const terceroLabel = tipo === 'COBRAR' ? 'Cliente' : 'Proveedor'
-  const titulo = tipo === 'COBRAR' ? 'Cuentas por Cobrar' : 'Cuentas por Pagar'
+const TRAMOS = ['Por vencer', 'Vencido 1-30 días', 'Vencido 31-60 días', 'Vencido 61-90 días', 'Vencido más de 90 días']
 
-  const [{ data: saldos }, { data: cuentas }] = await Promise.all([
-    finanzasService.listarSaldosPorTercero(tipo, {
-      fechaCorte,
-      soloPendientes: 0,
-      pagina: 1,
-      limite: 5000,
-    }),
-    finanzasService.listarCuentas(tipo, {
-      pagina: 1,
-      limite: 5000,
-    }),
+function diasVencido(c: CuentaFinanciera, fechaCorte: string): number {
+  const dias = diasHasta(c.fecha_vencimiento, fechaCorte)
+  return dias == null ? 0 : Math.max(0, -dias)
+}
+
+function tramo(c: CuentaFinanciera, fechaCorte: string): string {
+  const d = diasVencido(c, fechaCorte)
+  if (d <= 0) return 'Por vencer'
+  if (d <= 30) return 'Vencido 1-30 días'
+  if (d <= 60) return 'Vencido 31-60 días'
+  if (d <= 90) return 'Vencido 61-90 días'
+  return 'Vencido más de 90 días'
+}
+
+function tonoEstado(estado: string): ExcelTono | undefined {
+  if (estado === 'VENCIDO') return 'alerta'
+  if (estado === 'PAGADO') return 'exito'
+  if (estado === 'PARCIAL' || estado === 'PENDIENTE') return 'aviso'
+  return undefined
+}
+
+export async function exportarCuentasExcel(tipo: TipoCuenta, rango: RangoFechas) {
+  const fechaCorte = rango.hasta || hoyIsoLima()
+  const terceroLabel = tipo === 'COBRAR' ? 'Cliente' : 'Proveedor'
+  const titulo = tipo === 'COBRAR' ? 'Cuentas por cobrar' : 'Cuentas por pagar'
+
+  const [saldos, cuentas] = await Promise.all([
+    fetchAllPages((f) => finanzasService.listarSaldosPorTercero(tipo, { ...f, fechaCorte, soloPendientes: 0 }), {}),
+    fetchAllPages((f) => finanzasService.listarCuentas(tipo, f), {}),
   ])
 
   const filtradas = cuentas.filter((c) => {
@@ -67,210 +66,209 @@ export async function exportarCuentasExcel(tipo: TipoCuenta, rango: RangoFechas)
     if (rango.hasta && c.fecha_emision > rango.hasta) return false
     return true
   })
+  const conSaldo = filtradas.filter((c) => n(c.saldo) > 0)
+  const vencidas = conSaldo.filter((c) => diasVencido(c, fechaCorte) > 0)
+  const nota = notaRango(rango, `Corte al ${fechaCorte.split('-').reverse().join('/')}`)
+  const saldosOrdenados = [...saldos].sort((a, b) => n(b.saldo) - n(a.saldo))
 
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'Sistema Sarita'
-  wb.created = new Date()
-
-  /* Hoja 1: Saldos por tercero (F1) */
-  const totales = wb.addWorksheet(`Saldos por ${terceroLabel.toLowerCase()}`)
-  totales.columns = [
-    { header: terceroLabel, key: 'tercero', width: 40 },
-    { header: 'Documento', key: 'documento', width: 14 },
-    { header: 'Cuentas', key: 'cantidad', width: 10 },
-    { header: 'Debe', key: 'debe', width: 16, style: { numFmt: '#,##0.00' } },
-    { header: 'Abonado', key: 'abonado', width: 16, style: { numFmt: '#,##0.00' } },
-    { header: 'Saldo', key: 'saldo', width: 16, style: { numFmt: '#,##0.00' } },
-  ]
-
-  const saldosOrdenados = [...(saldos ?? [])].sort(
-    (a, b) => Number(b.saldo ?? 0) - Number(a.saldo ?? 0),
-  )
-  saldosOrdenados.forEach((row) => {
-    totales.addRow({
-      tercero: row.tercero,
-      documento: row.documento_tercero ?? '',
-      cantidad: row.cantidad_cuentas,
-      debe: Number(row.debe ?? 0),
-      abonado: Number(row.abonado ?? 0),
-      saldo: Number(row.saldo ?? 0),
-    })
+  await downloadExcelWorkbook({
+    filename: `${titulo.replace(/ /g, '_')}_${fechaCorte}`,
+    sheets: [
+      {
+        tipo: 'resumen',
+        name: 'Resumen',
+        titulo: `${titulo} — Resumen`,
+        nota,
+        kpis: [
+          { label: 'Saldo pendiente', value: sumar(conSaldo, (c) => c.saldo), numFmt: IMPORTE, tono: 'aviso', detalle: `${conSaldo.length} documentos con saldo` },
+          { label: 'Saldo vencido', value: sumar(vencidas, (c) => c.saldo), numFmt: IMPORTE, tono: 'alerta', detalle: `${vencidas.length} documentos vencidos` },
+          { label: 'Total emitido', value: sumar(filtradas, (c) => c.monto_pendiente), numFmt: IMPORTE, tono: 'info' },
+          { label: tipo === 'COBRAR' ? 'Total cobrado' : 'Total pagado', value: sumar(filtradas, (c) => c.monto_abonado), numFmt: IMPORTE, tono: 'exito' },
+          {
+            label: tipo === 'COBRAR' ? 'Clientes con deuda' : 'Proveedores por pagar',
+            value: new Set(conSaldo.map((c) => c.documento_tercero || c.tercero)).size,
+            tono: 'info',
+          },
+        ],
+        secciones: [
+          seccionPorGrupo(conSaldo, {
+            titulo: 'Antigüedad de la deuda',
+            nota: 'Saldo pendiente agrupado por días de vencimiento a la fecha de corte.',
+            columna: 'Tramo',
+            clave: (c) => tramo(c, fechaCorte),
+            conteo: 'Documentos',
+            medidas: [{ header: 'Saldo', numFmt: IMPORTE, valor: (c) => n(c.saldo) }],
+            ordenarPor: 'nombre',
+          }),
+          seccionCruzada(conSaldo, {
+            titulo: `Saldo por ${terceroLabel.toLowerCase()} y antigüedad`,
+            columna: terceroLabel,
+            fila: (c) => c.tercero,
+            columnaClave: (c) => tramo(c, fechaCorte),
+            ordenColumnas: TRAMOS,
+            valor: (c) => n(c.saldo),
+            numFmt: IMPORTE,
+            limite: 40,
+          }),
+          seccionPorGrupo(filtradas, {
+            titulo: 'Documentos por estado',
+            columna: 'Estado',
+            clave: (c) => textoLista(c.estado_calculado),
+            conteo: 'Documentos',
+            medidas: [
+              { header: 'Monto', numFmt: IMPORTE, valor: (c) => n(c.monto_pendiente) },
+              { header: 'Saldo', numFmt: IMPORTE, valor: (c) => n(c.saldo) },
+            ],
+          }),
+        ],
+      },
+      {
+        name: `Saldos por ${terceroLabel.toLowerCase()}`,
+        titulo: `Saldos por ${terceroLabel.toLowerCase()}`,
+        nota,
+        rows: saldosOrdenados,
+        columns: [
+          { key: 'tercero', header: terceroLabel, value: (r) => r.tercero },
+          { key: 'documento', header: 'Documento', value: (r) => r.documento_tercero },
+          { key: 'cantidad', header: 'Cuentas', numFmt: FORMATOS_EXCEL.cantidad, total: 'suma', value: (r) => n(r.cantidad_cuentas) },
+          { key: 'debe', header: 'Monto total', numFmt: IMPORTE, total: 'suma', value: (r) => n(r.debe) },
+          { key: 'abonado', header: tipo === 'COBRAR' ? 'Cobrado' : 'Pagado', numFmt: IMPORTE, total: 'suma', value: (r) => n(r.abonado) },
+          {
+            key: 'saldo',
+            header: 'Saldo',
+            numFmt: IMPORTE,
+            total: 'suma',
+            tono: (r) => (n(r.saldo) > 0 ? 'aviso' : undefined),
+            value: (r) => n(r.saldo),
+          },
+        ],
+      },
+      {
+        name: 'Detalle',
+        titulo: `${titulo} — Detalle de documentos`,
+        nota,
+        rows: filtradas,
+        columns: [
+          { key: 'tercero', header: terceroLabel, value: (c) => c.tercero },
+          { key: 'documento', header: 'Documento', value: (c) => c.documento_tercero },
+          { key: 'comprobante', header: 'Comprobante', value: (c) => c.comprobante || c.numero_comprobante },
+          { key: 'descripcion', header: 'Descripción', value: (c) => c.descripcion },
+          { key: 'emision', header: 'Emisión', value: (c) => fechaExcel(c.fecha_emision) },
+          { key: 'vencimiento', header: 'Vencimiento', value: (c) => fechaExcel(c.fecha_vencimiento) },
+          {
+            key: 'dias',
+            header: 'Días vencido',
+            numFmt: FORMATOS_EXCEL.cantidad,
+            value: (c) => (n(c.saldo) > 0 && diasVencido(c, fechaCorte) > 0 ? diasVencido(c, fechaCorte) : null),
+          },
+          { key: 'monto', header: 'Monto', numFmt: IMPORTE, total: 'suma', value: (c) => n(c.monto_pendiente) },
+          { key: 'abonado', header: tipo === 'COBRAR' ? 'Cobrado' : 'Pagado', numFmt: IMPORTE, total: 'suma', value: (c) => n(c.monto_abonado) },
+          { key: 'saldo', header: 'Saldo', numFmt: IMPORTE, total: 'suma', value: (c) => n(c.saldo) },
+          { key: 'estado', header: 'Estado', tono: (c) => tonoEstado(c.estado_calculado), value: (c) => textoLista(c.estado_calculado) },
+          {
+            key: 'cuotas',
+            header: 'Cuotas',
+            align: 'center',
+            value: (c) => (c.es_plan && c.numero_cuotas_total ? `Plan de ${c.numero_cuotas_total} cuotas` : ''),
+          },
+        ],
+      },
+    ],
   })
-
-  const filaTotal = totales.addRow({
-    tercero: 'TOTAL',
-    documento: '',
-    cantidad: saldosOrdenados.reduce((s, r) => s + Number(r.cantidad_cuentas ?? 0), 0),
-    debe: saldosOrdenados.reduce((s, r) => s + Number(r.debe ?? 0), 0),
-    abonado: saldosOrdenados.reduce((s, r) => s + Number(r.abonado ?? 0), 0),
-    saldo: saldosOrdenados.reduce((s, r) => s + Number(r.saldo ?? 0), 0),
-  })
-  filaTotal.font = { bold: true }
-  filaTotal.fill = {
-    type: 'pattern',
-    pattern: 'solid',
-    fgColor: { argb: 'FFECFDF5' },
-  }
-
-  estilarEncabezado(totales)
-  totales.views = [{ state: 'frozen', ySplit: 1 }]
-  totales.autoFilter = { from: 'A1', to: 'F1' }
-
-  /* Hoja 2: Detalle documentos */
-  const detalle = wb.addWorksheet('Detalle')
-  detalle.columns = [
-    { header: 'ID', key: 'id', width: 8 },
-    { header: terceroLabel, key: 'tercero', width: 34 },
-    { header: 'Documento', key: 'documento', width: 14 },
-    { header: 'Comprobante', key: 'comprobante', width: 16 },
-    { header: 'Descripción', key: 'descripcion', width: 34 },
-    { header: 'Emisión', key: 'emision', width: 12 },
-    { header: 'Vencimiento', key: 'vencimiento', width: 12 },
-    { header: 'Debe', key: 'monto', width: 14, style: { numFmt: '#,##0.00' } },
-    { header: 'Abonado', key: 'abonado', width: 14, style: { numFmt: '#,##0.00' } },
-    { header: 'Saldo', key: 'saldo', width: 14, style: { numFmt: '#,##0.00' } },
-    { header: 'Estado', key: 'estado', width: 12 },
-    { header: 'Es plan', key: 'esplan', width: 8 },
-    { header: 'Cuotas', key: 'cuotas', width: 8 },
-  ]
-
-  filtradas.forEach((c) => {
-    detalle.addRow({
-      id: c.id,
-      tercero: c.tercero,
-      documento: c.documento_tercero ?? '',
-      comprobante: c.comprobante ?? '',
-      descripcion: c.descripcion ?? '',
-      emision: c.fecha_emision ?? '',
-      vencimiento: c.fecha_vencimiento ?? '',
-      monto: Number(c.monto_pendiente ?? 0),
-      abonado: Number(c.monto_abonado ?? 0),
-      saldo: Number(c.saldo ?? 0),
-      estado: c.estado_calculado,
-      esplan: c.es_plan ? 'Sí' : 'No',
-      cuotas: c.numero_cuotas_total ?? '',
-    })
-  })
-  estilarEncabezado(detalle)
-  detalle.autoFilter = { from: 'A1', to: 'M1' }
-  detalle.views = [{ state: 'frozen', ySplit: 1 }]
-
-  const nombre = `${titulo.replace(/ /g, '-')}_${fechaCorte}.xlsx`
-  await descargar(wb, nombre)
-  void formatListDate
 }
 
 /* ==================== Garantías ==================== */
 
+function vinculo(g: Garantia): string {
+  if (g.numero_prestamo) return `Préstamo ${g.numero_prestamo}`
+  if (g.numero_alquiler) return `Alquiler ${g.numero_alquiler}`
+  if (g.comprobante_cobro) return `Comprobante ${g.comprobante_cobro}`
+  return g.nombre_producto || ''
+}
+
 export async function exportarGarantiasExcel(rango: RangoFechas) {
-  const { data } = await finanzasService.listarGarantias({
-    pagina: 1,
-    limite: 5000,
-    desde: rango.desde,
-    hasta: rango.hasta,
+  const filtros: GarantiaListFilters = { desde: rango.desde, hasta: rango.hasta }
+  const data = await fetchAllPages(finanzasService.listarGarantias, filtros)
+  const nota = notaRango(rango)
+  const conSaldo = data.filter((g) => n(g.monto_saldo) > 0)
+
+  await downloadExcelWorkbook({
+    filename: `garantias_${hoyIsoLima()}`,
+    sheets: [
+      {
+        tipo: 'resumen',
+        name: 'Resumen',
+        titulo: 'Garantías — Resumen',
+        nota,
+        kpis: [
+          { label: 'Garantías', value: data.length, tono: 'info' },
+          { label: 'Cobrado', value: sumar(data, (g) => g.monto_cobrado), numFmt: IMPORTE, tono: 'exito' },
+          { label: 'Devuelto', value: sumar(data, (g) => g.monto_devuelto), numFmt: IMPORTE, tono: 'info' },
+          {
+            label: 'Saldo en custodia',
+            value: sumar(data, (g) => g.monto_saldo),
+            numFmt: IMPORTE,
+            tono: 'aviso',
+            detalle: `${conSaldo.length} garantías por devolver`,
+          },
+        ],
+        secciones: [
+          seccionPorGrupo(data, {
+            titulo: 'Por estado',
+            columna: 'Estado',
+            clave: (g) => textoLista(g.nombre_estado),
+            conteo: 'Garantías',
+            medidas: [
+              { header: 'Cobrado', numFmt: IMPORTE, valor: (g) => n(g.monto_cobrado) },
+              { header: 'Saldo', numFmt: IMPORTE, valor: (g) => n(g.monto_saldo) },
+            ],
+          }),
+          seccionPorGrupo(data, {
+            titulo: 'Por origen',
+            columna: 'Origen',
+            clave: (g) => textoLista(g.origen),
+            conteo: 'Garantías',
+            medidas: [{ header: 'Saldo', numFmt: IMPORTE, valor: (g) => n(g.monto_saldo) }],
+          }),
+          seccionPorGrupo(conSaldo, {
+            titulo: 'Clientes con garantía por devolver',
+            columna: 'Cliente',
+            clave: (g) => g.nombre_cliente,
+            conteo: 'Garantías',
+            medidas: [{ header: 'Saldo', numFmt: IMPORTE, valor: (g) => n(g.monto_saldo) }],
+            ordenarPor: 'medida',
+            limite: 40,
+          }),
+          seccionPorGrupo(data, {
+            titulo: 'Por medio de pago del cobro',
+            columna: 'Medio de pago',
+            clave: (g) => textoLista(g.cobro_medio_pago || g.medio_pago),
+            conteo: 'Garantías',
+            medidas: [{ header: 'Cobrado', numFmt: IMPORTE, valor: (g) => n(g.monto_cobrado) }],
+          }),
+        ],
+      },
+      {
+        name: 'Detalle',
+        titulo: 'Garantías — Detalle',
+        nota,
+        rows: data,
+        columns: [
+          { key: 'fecha', header: 'Fecha', value: (g) => fechaExcel(g.cobro_fecha || g.fecha_registro) },
+          { key: 'cliente', header: 'Cliente', value: (g) => g.nombre_cliente },
+          { key: 'documento', header: 'Documento', value: (g) => g.documento_cliente },
+          { key: 'origen', header: 'Origen', value: (g) => textoLista(g.origen) },
+          { key: 'vinculo', header: 'Vínculo', value: vinculo },
+          { key: 'medioPago', header: 'Medio de pago', value: (g) => textoLista(g.cobro_medio_pago || g.medio_pago) },
+          { key: 'cobrado', header: 'Cobrado', numFmt: IMPORTE, total: 'suma', value: (g) => n(g.monto_cobrado) },
+          { key: 'devuelto', header: 'Devuelto', numFmt: IMPORTE, total: 'suma', value: (g) => n(g.monto_devuelto) },
+          { key: 'saldo', header: 'Saldo', numFmt: IMPORTE, total: 'suma', value: (g) => n(g.monto_saldo) },
+          { key: 'estado', header: 'Estado', tono: 'auto', value: (g) => textoLista(g.nombre_estado) },
+          { key: 'fechaReembolso', header: 'Fecha de devolución', value: (g) => fechaExcel(g.fecha_reembolso) },
+          { key: 'medioReembolso', header: 'Medio de devolución', value: (g) => textoLista(g.medio_reembolso) },
+          { key: 'obs', header: 'Observaciones', width: 40, value: (g) => g.observacion },
+        ],
+      },
+    ],
   })
-
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'Sistema Sarita'
-  wb.created = new Date()
-
-  const detalle = wb.addWorksheet('Detalle')
-  detalle.columns = [
-    { header: 'ID', key: 'id', width: 8 },
-    { header: 'Fecha', key: 'fecha', width: 14 },
-    { header: 'Cliente', key: 'cliente', width: 34 },
-    { header: 'Documento', key: 'documento', width: 14 },
-    { header: 'Origen', key: 'origen', width: 12 },
-    { header: 'Vínculo', key: 'vinculo', width: 22 },
-    { header: 'Método pago', key: 'medioPago', width: 16 },
-    { header: 'Cobrado', key: 'cobrado', width: 14, style: { numFmt: '#,##0.00' } },
-    { header: 'Devuelto', key: 'devuelto', width: 14, style: { numFmt: '#,##0.00' } },
-    { header: 'Saldo', key: 'saldo', width: 14, style: { numFmt: '#,##0.00' } },
-    { header: 'Estado', key: 'estado', width: 12 },
-    { header: 'Fecha reembolso', key: 'fechaReembolso', width: 14 },
-    { header: 'Método reembolso', key: 'medioReembolso', width: 16 },
-    { header: 'Observaciones', key: 'obs', width: 40 },
-  ]
-  data.forEach((g) => {
-    const vinculo =
-      g.numero_prestamo
-        ? `Préstamo ${g.numero_prestamo}`
-        : g.numero_alquiler
-          ? `Alquiler ${g.numero_alquiler}`
-          : g.comprobante_cobro
-            ? `Comprobante ${g.comprobante_cobro}`
-            : g.nombre_producto || ''
-    detalle.addRow({
-      id: g.id,
-      fecha: g.fecha_registro,
-      cliente: g.nombre_cliente ?? '',
-      documento: g.documento_cliente ?? '',
-      origen: g.origen ?? '',
-      vinculo,
-      medioPago: g.medio_pago ?? '',
-      cobrado: Number(g.monto_cobrado),
-      devuelto: Number(g.monto_devuelto),
-      saldo: Number(g.monto_saldo),
-      estado: g.nombre_estado ?? '',
-      fechaReembolso: g.fecha_reembolso ?? '',
-      medioReembolso: g.medio_reembolso ?? '',
-      obs: g.observacion ?? '',
-    })
-  })
-  estilarEncabezado(detalle)
-  detalle.autoFilter = { from: 'A1', to: 'N1' }
-  detalle.views = [{ state: 'frozen', ySplit: 1 }]
-
-  const totales = wb.addWorksheet('Totales por cliente')
-  totales.columns = [
-    { header: 'Cliente', key: 'cliente', width: 40 },
-    { header: 'Documento', key: 'documento', width: 14 },
-    { header: 'Garantías', key: 'cantidad', width: 12 },
-    { header: 'Con saldo', key: 'activas', width: 12 },
-    { header: 'Devueltas', key: 'devueltas', width: 10 },
-    { header: 'Cobrado total', key: 'importe', width: 16, style: { numFmt: '#,##0.00' } },
-    { header: 'Saldo pendiente', key: 'saldo', width: 16, style: { numFmt: '#,##0.00' } },
-  ]
-  const mapa = new Map<
-    string,
-    { cliente: string; documento: string; cantidad: number; activas: number; devueltas: number; importe: number; saldo: number }
-  >()
-  for (const g of data) {
-    const cliente = g.nombre_cliente || '—'
-    const key = g.documento_cliente || cliente
-    const acc = mapa.get(key) ?? {
-      cliente,
-      documento: g.documento_cliente ?? '',
-      cantidad: 0, activas: 0, devueltas: 0, importe: 0, saldo: 0,
-    }
-    acc.cantidad += 1
-    acc.importe += Number(g.monto_cobrado)
-    acc.saldo += Number(g.monto_saldo)
-    if (Number(g.monto_saldo) > 0) acc.activas += 1
-    if (g.nombre_estado === 'DEVUELTA') acc.devueltas += 1
-    mapa.set(key, acc)
-  }
-  Array.from(mapa.values())
-    .sort((a, b) => b.saldo - a.saldo)
-    .forEach((r) => totales.addRow(r))
-
-  const filaTotal = totales.addRow({
-    cliente: 'TOTAL',
-    documento: '',
-    cantidad: data.length,
-    activas: data.filter((g) => Number(g.monto_saldo) > 0).length,
-    devueltas: data.filter((g) => g.nombre_estado === 'DEVUELTA').length,
-    importe: data.reduce((s, g) => s + Number(g.monto_cobrado), 0),
-    saldo: data.reduce((s, g) => s + Number(g.monto_saldo), 0),
-  })
-  filaTotal.font = { bold: true }
-  filaTotal.fill = {
-    type: 'pattern',
-    pattern: 'solid',
-    fgColor: { argb: 'FFECFDF5' },
-  }
-  estilarEncabezado(totales)
-  totales.views = [{ state: 'frozen', ySplit: 1 }]
-
-  await descargar(wb, `Garantias_${fechaHoyISO()}.xlsx`)
 }

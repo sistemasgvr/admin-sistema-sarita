@@ -280,10 +280,9 @@ const exportarListado = () =>
     listar: almacenesService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['nombre', 'Nombre'],
+      ['nombre', 'Almacén'],
       ['nombre_sucursal', 'Sucursal'],
-      ['ubicacion', 'Ubicacion'],
+      ['ubicacion', 'Ubicación'],
       ['descripcion', 'Descripción'],
       ['estado', 'Estado', 'estado'],
     ],

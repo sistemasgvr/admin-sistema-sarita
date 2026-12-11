@@ -391,22 +391,38 @@ const exportarListado = () =>
     listar: movimientosRecargaService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['fecha_salida_almacen', 'Fecha salida almacén'],
-      ['tipo_recarga_nombre', 'Tipo recarga nombre'],
-      ['codigo_balon', 'Código balon'],
+      ['fecha_salida_almacen', 'Salida de almacén', 'fecha'],
+      ['fecha_llegada_almacen', 'Llegada a almacén', 'fecha'],
+      ['tipo_recarga_nombre', 'Tipo de recarga', 'lista'],
+      ['codigo_balon', 'Código cilindro'],
+      ['nombre_producto', 'Gas / producto'],
+      [
+        (r) => (r.capacidad != null ? `${r.capacidad}${r.nombre_unidad_medida ? ` ${r.nombre_unidad_medida}` : ''}` : ''),
+        'Capacidad',
+      ],
       ['nombre_cliente', 'Cliente'],
       ['documento_cliente', 'Documento cliente'],
-      ['nombre_producto', 'Producto'],
-      ['capacidad', 'Capacidad', 'numero'],
-      ['nombre_unidad_medida', 'Unidad medida'],
       ['nombre_almacen', 'Almacén'],
-      ['nombre_proveedor', 'Proveedor'],
-      ['fecha_llegada_almacen', 'Fecha llegada almacén'],
-      ['serie_factura', 'Serie factura'],
-      ['numero_factura', 'Número factura'],
+      ['nombre_proveedor', 'Planta / proveedor'],
+      [(r) => [r.serie_factura, r.numero_factura].filter(Boolean).join('-'), 'Factura'],
       ['lote', 'Lote'],
+      [(r) => (r.fecha_llegada_almacen ? 'Recibido' : 'En planta'), 'Situación'],
       ['observacion', 'Observación'],
     ],
+    resumen: {
+      agrupar: [
+        [(r) => (r.fecha_llegada_almacen ? 'Recibido' : 'En planta'), 'Situación'],
+        ['tipo_recarga_nombre', 'Tipo de recarga'],
+        [
+          (r) =>
+            [r.nombre_producto, r.capacidad != null ? `${r.capacidad} ${r.nombre_unidad_medida ?? ''}`.trim() : '']
+              .filter(Boolean)
+              .join(' — '),
+          'Gas y capacidad',
+        ],
+        ['nombre_proveedor', 'Planta / proveedor'],
+        ['nombre_almacen', 'Almacén'],
+      ],
+    },
   })
 </script>

@@ -244,6 +244,7 @@
 </template>
 
 <script setup lang="ts">
+import { contar } from '@/shared/utils/excelResumen'
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
 import { documentosVencimientoService } from '@/modules/documentos-vencimiento/services/documentos-vencimiento.service'
 
@@ -529,17 +530,31 @@ const exportarListado = () =>
     listar: documentosVencimientoService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['descripcion', 'Descripción'],
-      ['numero_documento', 'Número documento'],
+      ['descripcion', 'Documento'],
+      ['numero_documento', 'N° de documento', 'texto'],
       ['nombre_categoria', 'Categoría'],
-      ['vehiculo_placa', 'Vehiculo placa'],
-      ['sucursal_nombre', 'Sucursal nombre'],
-      ['fecha_vencimiento', 'Fecha vencimiento'],
-      ['fecha_renovacion', 'Fecha renovacion'],
-      ['estado_calculado', 'Estado de vencimiento'],
+      ['vehiculo_placa', 'Vehículo (placa)', 'texto'],
+      ['sucursal_nombre', 'Sucursal'],
+      ['fecha_vencimiento', 'Vencimiento', 'fecha'],
+      ['fecha_renovacion', 'Renovación', 'fecha'],
       ['dias_para_vencer', 'Días para vencer', 'numero'],
+      ['estado_calculado', 'Situación'],
       ['observacion', 'Observación'],
     ],
+    resumen: {
+      agrupar: [
+        ['estado_calculado', 'Situación'],
+        ['nombre_categoria', 'Categoría'],
+        ['sucursal_nombre', 'Sucursal'],
+      ],
+      kpis: (rows) => [
+        { label: 'Vencidos', value: contar(rows, (r) => Number(r.dias_para_vencer) < 0), tono: 'alerta' },
+        {
+          label: 'Vencen en 30 días',
+          value: contar(rows, (r) => Number(r.dias_para_vencer) >= 0 && Number(r.dias_para_vencer) <= 30),
+          tono: 'aviso',
+        },
+      ],
+    },
   })
 </script>

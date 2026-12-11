@@ -124,6 +124,8 @@
       <div
         ref="scrollerRef"
         class="overflow-x-auto custom-scrollbar"
+        :class="{ 'app-table__scroll-vertical overflow-y-auto': maxHeight }"
+        :style="maxHeight ? { maxHeight } : undefined"
         @scroll="updateScrollOverflow"
       >
         <table class="w-full min-w-[56rem]">
@@ -231,7 +233,7 @@
 </template>
 
 <script setup lang="ts" generic="T extends object">
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
 import type { TableColumn, TableRowKey } from '@/shared/interfaces/table.interface'
 import {
   formatTableCellValue,
@@ -254,6 +256,8 @@ interface AppTableProps {
   mobilePrimaryKey?: string
   /** Sobrescribe la columna de estado/badge en vista móvil (por defecto: detecta «estado»). */
   mobileBadgeKey?: string
+  /** Alto máximo (CSS) de la tabla en escritorio: las filas se desplazan y el encabezado queda fijo. */
+  maxHeight?: string
 }
 
 const props = withDefaults(defineProps<AppTableProps>(), {
@@ -293,6 +297,17 @@ function updateScrollOverflow() {
   canScrollRight.value = el.scrollWidth - el.clientWidth - el.scrollLeft > 8
 }
 
+// Con alto máximo, al cambiar de página las filas nuevas se leen desde arriba.
+watch(
+  () => {
+    const primera = props.rows[0]
+    return primera ? resolveTableRowKey(primera, 0, props.rowKey) : undefined
+  },
+  () => {
+    if (props.maxHeight && scrollerRef.value) scrollerRef.value.scrollTop = 0
+  },
+)
+
 onMounted(() => {
   updateScrollOverflow()
   if (scrollerRef.value && typeof ResizeObserver !== 'undefined') {
@@ -318,5 +333,19 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.app-table__scroll-vertical thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--color-white);
+  /* El borde de la fila no acompaña al encabezado fijo; la sombra sí. */
+  box-shadow: inset 0 -1px 0 var(--color-gray-200);
+}
+
+.dark .app-table__scroll-vertical thead th {
+  background-color: var(--color-gray-900);
+  box-shadow: inset 0 -1px 0 var(--color-gray-800);
 }
 </style>

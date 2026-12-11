@@ -19,7 +19,7 @@
     </section>
 
     <section class="mb-6 grid gap-4 xl:grid-cols-3">
-      <div class="rounded-2xl border border-gray-200 bg-white p-5 xl:col-span-2 dark:border-gray-800 dark:bg-white/[0.03]">
+      <div class="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 xl:col-span-2 dark:border-gray-800 dark:bg-white/[0.03]">
         <h3 class="mb-4 text-base font-semibold text-gray-800 dark:text-white/90">
           Próximas pruebas hidrostáticas (P.H.)
         </h3>
@@ -33,28 +33,43 @@
         >
           No hay balones con P.H. próxima a vencer.
         </div>
-        <ul v-else class="divide-y divide-gray-100 dark:divide-gray-800">
+        <ul
+          v-else
+          :key="paginaPh"
+          class="custom-scrollbar grid max-h-[30rem] grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 divide-y divide-gray-100 overflow-y-auto pr-2 sm:gap-x-8 dark:divide-gray-800"
+        >
           <li
-            v-for="balon in phPorVencer"
+            v-for="balon in phPorVencerPagina"
             :key="balon.idBalon"
-            class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+            class="col-span-3 grid grid-cols-subgrid items-center py-3 first:pt-0 last:pb-0"
           >
-            <div class="min-w-0">
-              <p class="truncate text-theme-sm font-medium text-gray-700 dark:text-gray-200">
-                {{ balon.codigoBalon }}
-                <span v-if="balon.tipoBalon" class="font-normal text-gray-400 dark:text-gray-500">
-                  · {{ balon.tipoBalon }}
-                </span>
-              </p>
-              <p class="text-theme-xs text-gray-400 dark:text-gray-500">
-                {{ displayDDMMYYYY(balon.fechaProximaPh) }}
-              </p>
-            </div>
-            <AppBadge :color="colorUrgenciaPh(balon)" variant="light" size="sm" class="shrink-0">
+            <p class="min-w-0 text-theme-sm font-medium text-gray-700 sm:truncate dark:text-gray-200">
+              {{ balon.codigoBalon }}
+              <span v-if="balon.tipoBalon" class="font-normal text-gray-400 dark:text-gray-500">
+                · {{ balon.tipoBalon }}
+              </span>
+            </p>
+            <p class="whitespace-nowrap text-theme-sm text-gray-500 tabular-nums dark:text-gray-400">
+              {{ displayDDMMYYYY(balon.fechaProximaPh) }}
+            </p>
+            <AppBadge
+              :color="colorUrgenciaPh(balon)"
+              variant="light"
+              size="sm"
+              class="justify-self-end whitespace-nowrap"
+            >
               {{ etiquetaUrgenciaPh(balon) }}
             </AppBadge>
           </li>
         </ul>
+
+        <AppPagination
+          v-if="phPorVencer.length"
+          v-model:pagina="paginaPh"
+          v-model:limite="limitePh"
+          :total="totalPh"
+          class="-mx-5 -mb-5 mt-4"
+        />
       </div>
 
       <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
@@ -109,7 +124,8 @@
     <section v-if="bajasSolicitadas.length">
       <AppTable
         :columns="columnasBajas"
-        :rows="bajasSolicitadas"
+        :rows="bajasSolicitadasPagina"
+        max-height="28rem"
         :loading="bajasQuery.isLoading.value"
         :show-actions="false"
         row-key="idBaja"
@@ -127,6 +143,14 @@
         <template #cell-fechaBaja="{ value }">
           {{ displayDDMMYYYY(value as string) }}
         </template>
+
+        <template #footer>
+          <AppPagination
+            v-model:pagina="paginaBajas"
+            v-model:limite="limiteBajas"
+            :total="totalBajas"
+          />
+        </template>
       </AppTable>
     </section>
   </div>
@@ -137,13 +161,14 @@ import AppExportExcelButton from '@/shared/components/ui/AppExportExcelButton.vu
 import { exportarFilasExcel } from '@/shared/utils/exportarListadoExcel'
 import { computed } from 'vue'
 import AppIcon from '@/shared/components/AppIcon.vue'
-import { AppBadge, AppSummaryCards, AppTable } from '@/shared/components'
+import { AppBadge, AppPagination, AppSummaryCards, AppTable } from '@/shared/components'
 import type { SummaryCardItem } from '@/shared/components/ui/AppSummaryCards.vue'
 import type { TableColumn } from '@/shared/interfaces/table.interface'
 import type { BadgeColor } from '@/shared/interfaces/badge.interface'
 import { ICONS } from '@/shared/constants/icons'
 import { PermisoBanderas } from '@/shared/constants/permissions'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
+import { usePaginacionLocal } from '@/shared/composables/usePaginacionLocal'
 import { formatCurrency, formatNumber } from '@/shared/utils/currency'
 import { displayDDMMYYYY } from '@/shared/utils/dateRange'
 import FiltrosActivosBadge from '@/modules/dashboard/components/FiltrosActivosBadge.vue'
@@ -197,6 +222,13 @@ const resumenCards = computed<SummaryCardItem[]>(() => {
 
 const phPorVencer = computed(() => balonesQuery.data.value?.phPorVencer.detalle ?? [])
 
+const {
+  pagina: paginaPh,
+  limite: limitePh,
+  total: totalPh,
+  filasPagina: phPorVencerPagina,
+} = usePaginacionLocal(phPorVencer)
+
 const colorUrgenciaPh = (balon: DashboardBalonPhPorVencer): BadgeColor => {
   if (balon.vencido) return 'error'
   if (balon.diasRestantes <= 30) return 'error'
@@ -215,6 +247,13 @@ const etiquetaUrgenciaPh = (balon: DashboardBalonPhPorVencer): string => {
 
 const bajasSolicitadas = computed(() => bajasQuery.data.value?.detalle ?? [])
 
+const {
+  pagina: paginaBajas,
+  limite: limiteBajas,
+  total: totalBajas,
+  filasPagina: bajasSolicitadasPagina,
+} = usePaginacionLocal(bajasSolicitadas)
+
 const columnasBajas: TableColumn<(typeof bajasSolicitadas.value)[number]>[] = [
   { key: 'codigoBalon', label: 'Balón' },
   { key: 'motivo', label: 'Motivo' },
@@ -228,5 +267,5 @@ const exportarIndicadores = () => exportarFilasExcel(
   [['indicador', 'Indicador'], ['valor', 'Valor'], ['detalle', 'Detalle']],
 )
 
-const exportarTabla = () => exportarFilasExcel('Bajas de cilindros del panel', bajasSolicitadas.value, [['codigoBalon', 'Cilindro'], ['motivo', 'Motivo'], ['fechaBaja', 'Fecha de baja'], ['usuarioSolicita', 'Solicitante']])
+const exportarTabla = () => exportarFilasExcel('Bajas de cilindros del panel', bajasSolicitadas.value, [['codigoBalon', 'Cilindro', 'texto'], ['motivo', 'Motivo', 'lista'], ['fechaBaja', 'Fecha de baja', 'fecha'], ['usuarioSolicita', 'Solicitado por']], { resumen: { agrupar: [['motivo', 'Motivo'], ['usuarioSolicita', 'Solicitante']] } })
 </script>

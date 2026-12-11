@@ -179,7 +179,9 @@ import type {
 } from '@/shared/interfaces/dynamic-filter.interface'
 import type { TableColumn } from '@/shared/interfaces/table.interface'
 import { toastApiError } from '@/shared/composables/useToast'
-import { downloadExcel } from '@/shared/utils/exportExcel'
+import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
+import { seccionCruzada } from '@/shared/utils/excelResumen'
+import { alquileresAntiguedadService } from '@/modules/balones/alquileres/services/alquileres-antiguedad.service'
 
 withDefaults(
   defineProps<{
@@ -446,39 +448,57 @@ watch([pagina, limite], () => {
   syncFilters()
 })
 
+const rangoExcel = (rango: RangoAntiguedadAlquiler) => {
+  if (rango === 'CRITICO_180') return 'Más de 180 días'
+  if (rango === 'SEGUIMIENTO_90_180') return '90 a 180 días'
+  if (rango === 'ATENCION_30_90') return '30 a 90 días'
+  if (rango === 'RECIENTE_0_30') return 'Menos de 30 días'
+  return 'Devuelto'
+}
+
+// Exporta todas las páginas con los filtros actuales (no solo la página visible).
 const exportExcelFile = async () => {
   try {
-    await downloadExcel({
-      filename: `alquileres-dias-de-atraso-${filters.value.rangoDias || 'todos'}`,
-      sheetName: 'Días de atraso',
-      rows: rows.value,
-      columns: [
-        { key: 'cliente', header: 'Cliente', width: 28, value: (r) => r.nombre_cliente },
-        { key: 'nro', header: 'Nro alquiler', width: 16, value: (r) => r.numero_alquiler },
-        { key: 'accesorio', header: 'Accesorio', width: 24, value: (r) => r.nombre_producto },
-        { key: 'codigo', header: 'Código', width: 14, value: (r) => r.codigo_producto },
-        { key: 'almacen', header: 'Almacén', width: 18, value: (r) => r.nombre_almacen },
-        {
-          key: 'desde',
-          header: 'Desde',
-          width: 12,
-          value: (r) => r.fecha_inicio_alquiler?.slice(0, 10),
-        },
-        {
-          key: 'fin',
-          header: 'Fin pactado',
-          width: 12,
-          value: (r) => r.fecha_fin_pactada?.slice(0, 10),
-        },
-        { key: 'dias', header: 'Días fuera', width: 12, value: (r) => r.dias_en_alquiler },
-        { key: 'atraso', header: 'Días de atraso', width: 14, value: (r) => r.dias_atraso },
-        {
-          key: 'rango',
-          header: 'Rango',
-          width: 12,
-          value: (r) => rangoLabel(r.rango_antiguedad),
-        },
+    await exportarListadoExcel({
+      nombre: 'Alquileres por días de atraso',
+      listar: alquileresAntiguedadService.listar,
+      filtros: filters.value,
+      campos: [
+        ['nombre_cliente', 'Cliente'],
+        ['numero_alquiler', 'N° alquiler'],
+        ['nombre_producto', 'Accesorio'],
+        ['codigo_producto', 'Código'],
+        ['nombre_almacen', 'Almacén'],
+        ['fecha_inicio_alquiler', 'Desde', 'fecha'],
+        ['fecha_fin_pactada', 'Fin pactado', 'fecha'],
+        ['dias_en_alquiler', 'Días fuera', 'numero'],
+        ['dias_atraso', 'Días de atraso', 'numero'],
+        [(r) => rangoExcel(r.rango_antiguedad), 'Antigüedad'],
       ],
+      resumen: {
+        agrupar: [
+          [(r) => rangoExcel(r.rango_antiguedad), 'Antigüedad'],
+          ['nombre_producto', 'Accesorio'],
+        ],
+        kpis: (rows) => [
+          { label: 'Con atraso', value: rows.filter((r) => (Number(r.dias_atraso) || 0) > 0).length, tono: 'alerta' },
+          {
+            label: 'Mayor atraso (días)',
+            value: Math.max(0, ...rows.map((r) => Number(r.dias_atraso) || 0)),
+            tono: 'aviso',
+          },
+        ],
+        secciones: (rows) => [
+          seccionCruzada(rows, {
+            titulo: 'Alquileres por cliente y antigüedad',
+            columna: 'Cliente',
+            fila: (r) => r.nombre_cliente,
+            columnaClave: (r) => rangoExcel(r.rango_antiguedad),
+            ordenColumnas: ['Más de 180 días', '90 a 180 días', '30 a 90 días', 'Menos de 30 días', 'Devuelto'],
+            limite: 40,
+          }),
+        ],
+      },
     })
   } catch (error) {
     toastApiError(error, 'No se pudo exportar el Excel')

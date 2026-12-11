@@ -365,13 +365,12 @@ const exportarListado = () =>
     listar: usuariosService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['nombre', 'Nombre'],
+      ['nombre', 'Usuario'],
       ['correo', 'Correo'],
       ['nombre_trabajador', 'Trabajador'],
       ['roles', 'Roles'],
       ['estado', 'Estado', 'estado'],
-      ['fecha_creacion', 'Fecha creación'],
+      ['fecha_creacion', 'Fecha de creación', 'fecha'],
     ],
   })
 </script>

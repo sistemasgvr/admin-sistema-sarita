@@ -141,6 +141,7 @@
 
 <script setup lang="ts">
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
+import { contar, diasHasta } from '@/shared/utils/excelResumen'
 import { alquileresService } from '@/modules/balones/alquileres/services/alquileres.service'
 
 import { computed, ref, watch } from 'vue'
@@ -453,18 +454,32 @@ const exportarListado = () =>
     listar: alquileresService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['numero_alquiler', 'Número alquiler'],
+      ['numero_alquiler', 'N° alquiler'],
       ['nombre_cliente', 'Cliente'],
-      ['nombre_producto_regulador', 'Producto regulador'],
+      ['nombre_producto_regulador', 'Accesorio / regulador'],
       ['nombre_almacen', 'Almacén'],
-      ['fecha_inicio', 'Fecha inicio'],
-      ['fecha_fin_pactada', 'Fecha fin pactada'],
-      ['fecha_fin_real', 'Fecha fin real'],
-      ['tarifa_diaria', 'Tarifa diaria', 'numero'],
-      ['total_cobrado', 'Total cobrado', 'numero'],
+      ['fecha_inicio', 'Inicio', 'fecha'],
+      ['fecha_fin_pactada', 'Fin pactado', 'fecha'],
+      ['fecha_fin_real', 'Fin real', 'fecha'],
+      ['tarifa_diaria', 'Tarifa diaria', 'precio'],
+      ['total_cobrado', 'Total cobrado', 'importe'],
       ['nombre_estado', 'Estado'],
       ['observacion', 'Observación'],
     ],
+    resumen: {
+      agrupar: [
+        ['nombre_estado', 'Estado'],
+        ['nombre_producto_regulador', 'Accesorio / regulador'],
+        ['nombre_cliente', 'Cliente'],
+      ],
+      kpis: (rows) => [
+        {
+          label: 'Vigentes con fin vencido',
+          value: contar(rows, (r) => !r.fecha_fin_real && (diasHasta(r.fecha_fin_pactada) ?? 0) < 0),
+          tono: 'alerta',
+          detalle: 'Sin devolver y con fecha de fin pasada',
+        },
+      ],
+    },
   })
 </script>

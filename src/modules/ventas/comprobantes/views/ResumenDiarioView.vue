@@ -238,17 +238,19 @@ const exportarListado = () =>
     listar: comprobantesService.listarResumenDiario,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['fecha', 'Fecha'],
-      ['correlativo', 'Correlativo'],
-      ['identificador', 'Identificador'],
-      ['ticket_sunat', 'Ticket sunat'],
+      ['fecha', 'Fecha', 'fecha'],
+      ['identificador', 'Identificador', 'texto'],
+      ['correlativo', 'Correlativo', 'texto'],
+      ['ticket_sunat', 'Ticket SUNAT', 'texto'],
       ['nombre_estado_sunat', 'Estado SUNAT'],
       ['moneda', 'Moneda'],
-      ['cantidad_docs', 'Cantidad docs', 'numero'],
-      ['total_importe', 'Total', 'numero'],
-      ['total_igv', 'Total igv', 'numero'],
-      ['total_valor_venta', 'Total valor venta', 'numero'],
+      ['cantidad_docs', 'Comprobantes', 'cantidad'],
+      ['total_valor_venta', 'Valor de venta', 'importe'],
+      ['total_igv', 'IGV', 'importe'],
+      ['total_importe', 'Total', 'importe'],
     ],
+    resumen: {
+      agrupar: [['nombre_estado_sunat', 'Estado SUNAT']],
+    },
   })
 </script>

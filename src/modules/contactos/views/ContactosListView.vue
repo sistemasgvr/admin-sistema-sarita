@@ -143,6 +143,7 @@
 </template>
 
 <script setup lang="ts">
+import { nombreClienteRelacionado } from '@/modules/clientes/utils/exportExcelHelpers'
 import { exportarListadoExcel } from '@/shared/utils/exportarListadoExcel'
 import { contactosService } from '@/modules/contactos/services/contactos.service'
 
@@ -398,20 +399,12 @@ const exportarListado = () =>
     listar: contactosService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['nombre', 'Nombre'],
-      ['apellido_paterno', 'Apellido paterno'],
-      ['apellido_materno', 'Apellido materno'],
-      ['telefono1', 'Telefono1'],
-      ['telefono2', 'Telefono2'],
-      ['telefono3', 'Telefono3'],
-      ['email', 'Email'],
-      ['es_principal', 'Es principal'],
-      ['cliente_razon_social', 'Cliente: razón social'],
-      ['cliente_nombres', 'Cliente: nombres'],
-      ['cliente_apellido_paterno', 'Cliente: apellido paterno'],
-      ['cliente_apellido_materno', 'Cliente: apellido materno'],
-      ['cliente_numero_documento', 'Documento del cliente'],
+      [(r) => [r.nombre, r.apellido_paterno, r.apellido_materno].filter(Boolean).join(' '), 'Contacto'],
+      [(r) => nombreClienteRelacionado(r), 'Cliente'],
+      ['cliente_numero_documento', 'Documento del cliente', 'texto'],
+      [(r) => [r.telefono1, r.telefono2, r.telefono3].filter(Boolean).join(' / '), 'Teléfonos'],
+      ['email', 'Correo'],
+      ['es_principal', 'Principal', 'siNo'],
       ['estado', 'Estado', 'estado'],
     ],
   })

@@ -349,17 +349,22 @@ const exportarListado = () =>
     listar: cajaService.listarGastos,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['fecha', 'Fecha'],
+      ['fecha', 'Fecha', 'fecha'],
       ['concepto', 'Concepto'],
-      ['categoriaGasto', 'Categoría de gasto'],
+      ['categoriaGasto', 'Categoría de gasto', 'lista'],
       ['medioPago', 'Medio de pago'],
       ['cuentaBancaria', 'Cuenta bancaria'],
-      ['numeroOperacion', 'Número de operación'],
-      ['monto', 'Monto', 'numero'],
+      ['numeroOperacion', 'N° de operación', 'texto'],
+      ['monto', 'Monto', 'importe'],
       ['observacion', 'Observación'],
-      ['idSesion', 'ID sesión de caja'],
       ['estado', 'Estado', 'anulacion'],
     ],
+    resumen: {
+      agrupar: [
+        ['categoriaGasto', 'Categoría de gasto'],
+        ['medioPago', 'Medio de pago'],
+        [(r) => (Number(r.estado) === 1 ? 'Activo' : 'Anulado'), 'Estado'],
+      ],
+    },
   })
 </script>

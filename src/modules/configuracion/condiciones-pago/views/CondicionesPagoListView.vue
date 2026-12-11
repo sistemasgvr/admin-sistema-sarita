@@ -255,13 +255,12 @@ const exportarListado = () =>
     listar: condicionesPagoService.listar,
     filtros: filters.value,
     campos: [
-      ['id', 'ID'],
-      ['codigo', 'Código'],
-      ['nombre', 'Nombre'],
+      ['codigo', 'Código', 'texto'],
+      ['nombre', 'Condición de pago'],
       ['modalidad', 'Modalidad'],
       ['dias_credito', 'Días de crédito', 'numero'],
-      ['numero_cuotas', 'Número cuotas', 'numero'],
-      ['dia_mes_pago', 'Dia mes pago', 'numero'],
+      ['numero_cuotas', 'N° de cuotas', 'numero'],
+      ['dia_mes_pago', 'Día de pago del mes', 'numero'],
       ['estado', 'Estado', 'estado'],
     ],
   })
