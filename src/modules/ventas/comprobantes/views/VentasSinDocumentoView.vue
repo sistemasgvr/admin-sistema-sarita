@@ -31,10 +31,19 @@
         <p class="font-medium text-gray-800 dark:text-white/90">
           {{ row.serie }}-{{ row.numero }}
         </p>
-        <div class="mt-1">
+        <div class="mt-1 flex flex-wrap items-center gap-1">
           <ListaOpcionBadge
             :value="row.nombre_tipo_comprobante ?? row.codigo_tipo_comprobante"
           />
+          <AppBadge
+            v-if="tieneActividadVigente(row)"
+            size="sm"
+            :color="esActividadRealizada(row.nombre_estado_actividad) ? 'success' : 'primary'"
+            :icon="ICONS.truck"
+            :title="row.titulo_actividad || row.nombre_estado_actividad || 'Con actividad'"
+          >
+            {{ esTipoRepartoNombre(row.nombre_tipo_actividad) ? 'Reparto' : 'Actividad' }}
+          </AppBadge>
         </div>
         <div
           v-if="row.serie_comprobante_destino"
@@ -178,7 +187,20 @@ import { createVentasSinDocumentoTutorial } from '@/modules/soporte/tutorials/ve
 import { ventasBreadcrumbItems } from '@/modules/ventas/config/ventas-breadcrumb'
 import { useClientesQuery } from '@/modules/clientes/composables/useClientesQuery'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
-import { AppActionMenu, AppListToolbar, AppModal, AppPagination, AppTable, ListaOpcionBadge } from '@/shared/components'
+import {
+  AppActionMenu,
+  AppBadge,
+  AppListToolbar,
+  AppModal,
+  AppPagination,
+  AppTable,
+  ListaOpcionBadge,
+} from '@/shared/components'
+import {
+  esActividadRealizada,
+  esTipoRepartoNombre,
+  tieneActividadVigente,
+} from '@/modules/operativa/actividades/utils/actividadTipo'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import { toastApiError, toastSuccess, toastWarning } from '@/shared/composables/useToast'
 import { ICONS } from '@/shared/constants/icons'
