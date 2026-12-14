@@ -332,6 +332,17 @@ const resumenEconomicoCards = computed<SummaryCardItem[]>(() => {
       to: { name: 'admin-ventas-comprobantes' },
       tooltip: 'Ir al listado de ventas',
     })
+    cards.push({
+      key: 'devoluciones',
+      label: 'Devoluciones',
+      value: ventasQuery.isLoading.value
+        ? '—'
+        : formatCurrency(ventasQuery.data.value?.totalDevoluciones ?? 0),
+      hint: 'Restado de ventas netas',
+      icon: ICONS.refreshCw,
+      to: { name: 'admin-ventas-devoluciones' },
+      tooltip: 'Ir al listado de devoluciones',
+    })
   }
 
   if (canVerCompras.value) {
@@ -423,7 +434,18 @@ const detallesPorCard = (card: SummaryCardItem): DetalleLinea[] => {
 
   if (card.key === 'ventasNetas') {
     const data = ventasQuery.data.value
-    return [{ label: 'Ventas netas', value: formatCurrency(data?.totalVentasNetas ?? 0) }]
+    return [
+      { label: 'Ventas netas', value: formatCurrency(data?.totalVentasNetas ?? 0) },
+      { label: 'Devoluciones restadas', value: formatCurrency(data?.totalDevoluciones ?? 0) },
+    ]
+  }
+
+  if (card.key === 'devoluciones') {
+    const data = ventasQuery.data.value
+    return [
+      { label: 'Devoluciones vigentes', value: data?.cantidadDevoluciones ?? 0 },
+      { label: 'Monto devuelto', value: formatCurrency(data?.totalDevoluciones ?? 0) },
+    ]
   }
 
   if (card.key === 'comprasNetas') {

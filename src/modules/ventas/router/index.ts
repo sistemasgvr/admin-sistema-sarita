@@ -49,6 +49,17 @@ export const ventasRoutes: RouteRecordRaw[] = [
         },
       },
       {
+        path: 'devoluciones',
+        name: 'admin-ventas-devoluciones',
+        component: () =>
+          import('@/modules/ventas/devoluciones/views/DevolucionesListView.vue'),
+        meta: {
+          title: 'Devoluciones',
+          module: 'ventas',
+          permission: PermisoBanderas.DEVOLUCIONES_LISTAR,
+        },
+      },
+      {
         path: 'resumen-diario',
         name: 'admin-ventas-resumen-diario',
         component: () =>

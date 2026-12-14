@@ -1,15 +1,19 @@
 <template>
   <AppModal
     v-model="open"
-    title="Nueva nota de crédito"
-    subtitle="Busca la boleta o factura a corregir"
+    :title="title ?? 'Nueva nota de crédito'"
+    :subtitle="subtitle ?? 'Busca la boleta o factura a corregir'"
     size="xl"
   >
     <div class="space-y-4">
       <DetailSectionCard title="Documento origen" :icon="ICONS.search" :full-width="true">
         <AppInput v-model="buscar" label="Buscar venta" placeholder="Serie-número o cliente..." />
         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-          Solo se muestran boletas y facturas aceptadas por SUNAT.
+          {{
+            incluirVsd
+              ? 'Se muestran boletas y facturas vigentes (aunque SUNAT aún no las acepte) y ventas sin documento.'
+              : 'Solo se muestran boletas y facturas aceptadas por SUNAT.'
+          }}
         </p>
       </DetailSectionCard>
 
@@ -24,8 +28,10 @@
           >
             {{
               buscar.trim()
-                ? 'No se encontraron boletas/facturas aceptadas con ese criterio.'
-                : 'Escribe para buscar o espera el listado reciente de ventas aceptadas.'
+                ? incluirVsd
+                  ? 'No se encontraron ventas vigentes con ese criterio.'
+                  : 'No se encontraron boletas/facturas aceptadas con ese criterio.'
+                : 'Escribe para buscar o espera el listado reciente de ventas.'
             }}
           </div>
           <div
@@ -101,6 +107,7 @@ import { computed, ref, watch } from 'vue'
 import { useComprobanteCatalogosPosQuery } from '@/modules/ventas/comprobantes/composables/useComprobantesQuery'
 import type { ComprobanteListItem } from '@/modules/ventas/comprobantes/interfaces/comprobante.interface'
 import { comprobantesService } from '@/modules/ventas/comprobantes/services/comprobantes.service'
+import { esOrigenDevolucion, esOrigenNotaCredito } from '@/modules/ventas/comprobantes/utils/origenComprobante'
 import DetailSectionCard from '@/shared/components/detail/DetailSectionCard.vue'
 import { AppInput, AppModal, ListaOpcionBadge } from '@/shared/components'
 import { toastApiError } from '@/shared/composables/useToast'
@@ -109,6 +116,13 @@ import { ICONS } from '@/shared/constants/icons'
 
 const props = defineProps<{
   modelValue: boolean
+  title?: string
+  subtitle?: string
+  /**
+   * Devoluciones: acepta ventas sin documento y boletas/facturas vigentes aunque SUNAT
+   * aún no las acepte. Sin esta opción (nota de crédito) solo boletas/facturas aceptadas.
+   */
+  incluirVsd?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -163,24 +177,20 @@ watch(idEstadoAceptado, (id) => {
   }
 })
 
-function esBoletaOFactura(row: ComprobanteListItem) {
-  const codigo = String(row.codigo_tipo_comprobante ?? '')
-  const nombre = String(row.nombre_tipo_comprobante ?? '').toUpperCase()
-  if (codigo === '01' || codigo === '03') return true
-  return (nombre.includes('FACTURA') || nombre.includes('BOLETA')) && !nombre.includes('NOTA')
+function esOrigenValido(row: ComprobanteListItem) {
+  return props.incluirVsd ? esOrigenDevolucion(row) : esOrigenNotaCredito(row)
 }
 
 async function buscarVentas(term: string) {
   const response = await comprobantesService.listar({
     buscar: term || undefined,
-    idEstadoSunat: idEstadoAceptado.value ?? undefined,
+    // Las VSD no pasan por SUNAT: con incluirVsd el filtro de estado va en el cliente.
+    idEstadoSunat: props.incluirVsd ? undefined : (idEstadoAceptado.value ?? undefined),
     pagina: 1,
-    limite: 30,
+    limite: props.incluirVsd ? 50 : 30,
   })
 
-  return (response.data ?? []).filter(
-    (row) => esBoletaOFactura(row) && row.nombre_estado_sunat === 'ACEPTADO',
-  )
+  return (response.data ?? []).filter(esOrigenValido)
 }
 
 function formatMoney(value: number) {

@@ -79,6 +79,8 @@ export interface ComprobanteDetalle {
   nombre_unidad_medida?: string | null
   cantidad: number
   cantidad_nc_previa?: number | null
+  /** Cantidad del producto ya devuelta en devoluciones vigentes. */
+  cantidad_devuelta_previa?: number | null
   cantidad_disponible_nc?: number | null
   precio_unitario: number
   descuento?: number | null

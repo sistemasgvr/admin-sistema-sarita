@@ -47,6 +47,12 @@ export const ventasMenuSubItems: AdminMenuSubItem[] = [
     permission: PermisoBanderas.COMPROBANTES_LISTAR,
   },
   {
+    name: 'Devoluciones',
+    path: '/admin/ventas/devoluciones',
+    icon: ICONS.refreshCw,
+    permission: PermisoBanderas.DEVOLUCIONES_LISTAR,
+  },
+  {
     name: 'Resumen diario',
     path: '/admin/ventas/resumen-diario',
     icon: ICONS.calendarRange,

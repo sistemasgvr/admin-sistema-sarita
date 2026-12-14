@@ -283,7 +283,7 @@ watch(
   (data) => {
     if (!data) return
 
-    // Restante devolvible por producto: vendido − NCs previas (misma regla que SQL).
+    // Restante devolvible por producto: vendido − NCs previas − devoluciones (misma regla que SQL).
     const vendidoPorProducto = new Map<number, number>()
     const ncPreviasPorProducto = new Map<number, number>()
     for (const detalle of data.detalles ?? []) {
@@ -292,7 +292,9 @@ watch(
         idProducto,
         (vendidoPorProducto.get(idProducto) ?? 0) + Number(detalle.cantidad),
       )
-      const ncPrev = Number(detalle.cantidad_nc_previa ?? 0)
+      // Ambos valores vienen por producto (repetidos en cada línea), no por línea.
+      const ncPrev =
+        Number(detalle.cantidad_nc_previa ?? 0) + Number(detalle.cantidad_devuelta_previa ?? 0)
       if (!ncPreviasPorProducto.has(idProducto) || ncPrev > 0) {
         ncPreviasPorProducto.set(idProducto, ncPrev)
       }

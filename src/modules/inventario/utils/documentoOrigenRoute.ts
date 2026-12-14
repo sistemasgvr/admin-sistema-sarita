@@ -25,6 +25,8 @@ export function resolveDocumentoOrigenRoute(
     case 'COMPRA':
     case 'DEVOLUCION':
       return { name: 'admin-compras-detalle', params: { id: String(docId) } }
+    case 'DEVOLUCION_VENTA':
+      return { name: 'admin-ventas-devoluciones', query: { id: String(docId) } }
     case 'PRESTAMO':
       return { name: 'admin-balones-prestamos', query: { id: String(docId) } }
     case 'ALQUILER':

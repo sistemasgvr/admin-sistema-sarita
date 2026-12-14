@@ -100,7 +100,10 @@ export interface DashboardComprasNetasQueryParams {
 }
 
 export interface DashboardVentasNetasKpi {
+  /** Ya descuenta las devoluciones vigentes del mismo rango. */
   totalVentasNetas: number
+  totalDevoluciones: number
+  cantidadDevoluciones: number
 }
 
 export interface DashboardComprasNetasKpi {

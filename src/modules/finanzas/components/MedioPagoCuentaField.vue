@@ -45,6 +45,7 @@ import AppFormField from '@/shared/components/form/AppFormField.vue'
 import { useMediosPagoQuery } from '@/modules/finanzas/composables/useMediosPagoQuery'
 import type { MedioPago } from '@/modules/finanzas/interfaces/cuenta.interface'
 import type { SelectOption } from '@/shared/interfaces/form.interface'
+import { filtrarMediosPago } from '@/modules/finanzas/utils/mediosPago'
 
 const idMedioPago = defineModel<number | null>('idMedioPago', { default: null })
 const idCuentaBancaria = defineModel<number | null>('idCuentaBancaria', { default: null })
@@ -57,6 +58,7 @@ const props = withDefaults(
     medioRequerido?: boolean
     disabled?: boolean
     excluirCredito?: boolean
+    excluirAjustes?: boolean
     mostrarSiempreNumeroOperacion?: boolean
     numeroOperacionOpcional?: boolean
     mostrarErrores?: boolean
@@ -66,6 +68,7 @@ const props = withDefaults(
     medioRequerido: false,
     disabled: false,
     excluirCredito: false,
+    excluirAjustes: false,
     mostrarSiempreNumeroOperacion: false,
     numeroOperacionOpcional: false,
     mostrarErrores: false,
@@ -75,7 +78,10 @@ const props = withDefaults(
 const mediosQuery = useMediosPagoQuery()
 
 const medios = computed<MedioPago[]>(() =>
-  (mediosQuery.data.value ?? []).filter((m) => !props.excluirCredito || !m.esCredito),
+  filtrarMediosPago(mediosQuery.data.value ?? [], {
+    excluirCredito: props.excluirCredito,
+    excluirAjustes: props.excluirAjustes,
+  }),
 )
 
 const medioOptions = computed<SelectOption[]>(() =>
