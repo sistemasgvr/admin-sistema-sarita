@@ -26,6 +26,8 @@ export interface CuentaFinancieraBase {
   numero_comprobante: string | null
   comprobante: string | null
   fecha_emision: string | null
+  /** Primera fecha de pago permitida: la de venta si es anterior a la emisión. */
+  fecha_minima_pago?: string | null
   fecha_vencimiento: string | null
   monto_pendiente: number
   monto_abonado: number

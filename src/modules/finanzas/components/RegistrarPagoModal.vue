@@ -46,7 +46,7 @@
         <AppFormField label="Fecha de pago" required :error="errores.fechaPago">
           <AppDatePicker
             v-model="form.fechaPago"
-            :min="fechaEmisionMin"
+            :min="fechaMinimaPago"
             :state="errores.fechaPago ? 'error' : 'default'"
           />
         </AppFormField>
@@ -254,7 +254,10 @@ const terceroLabel = computed(() => (esCobrar.value ? 'Cliente' : 'Proveedor'))
 
 const hoy = hoyIsoLima
 
-const fechaEmisionMin = computed(() => props.cuenta?.fecha_emision ?? undefined)
+// La venta puede ser anterior a la emisión del comprobante: se cobra desde la venta.
+const fechaMinimaPago = computed(
+  () => props.cuenta?.fecha_minima_pago ?? props.cuenta?.fecha_emision ?? undefined,
+)
 
 const form = reactive({
   idSucursal: null as number | null,
@@ -397,18 +400,16 @@ const formularioValido = computed(
     cajaEfectivoLista.value &&
     pagoValido.value &&
     Boolean(form.fechaPago) &&
-    (!props.cuenta?.fecha_emision || form.fechaPago >= props.cuenta.fecha_emision),
+    (!fechaMinimaPago.value || form.fechaPago >= fechaMinimaPago.value),
 )
 
 const resetForm = () => {
   form.idSucursal = null
   errores.idSucursal = undefined
   form.monto = props.cuenta ? roundMoney(props.cuenta.saldo).toFixed(2) : ''
-  // Si hoy es anterior a la emisión (caso raro), usa la fecha de emisión
+  // Si hoy es anterior a la fecha mínima (caso raro), usa la fecha mínima
   const h = hoy()
-  form.fechaPago = props.cuenta?.fecha_emision && h < props.cuenta.fecha_emision
-    ? props.cuenta.fecha_emision
-    : h
+  form.fechaPago = fechaMinimaPago.value && h < fechaMinimaPago.value ? fechaMinimaPago.value : h
   form.idMedioPago = null
   form.idCuentaBancaria = null
   form.numeroOperacion = ''
@@ -461,8 +462,8 @@ watch(
 watch(
   () => form.fechaPago,
   (v) => {
-    const emision = props.cuenta?.fecha_emision
-    if (v && (!emision || v >= emision)) errores.fechaPago = undefined
+    const minima = fechaMinimaPago.value
+    if (v && (!minima || v >= minima)) errores.fechaPago = undefined
   },
 )
 
@@ -504,8 +505,8 @@ const validar = (): boolean => {
   if (!form.fechaPago) {
     errores.fechaPago = 'La fecha de pago es obligatoria'
     ok = false
-  } else if (props.cuenta?.fecha_emision && form.fechaPago < props.cuenta.fecha_emision) {
-    errores.fechaPago = `No puede ser anterior a la emisión (${props.cuenta.fecha_emision})`
+  } else if (fechaMinimaPago.value && form.fechaPago < fechaMinimaPago.value) {
+    errores.fechaPago = `No puede ser anterior al ${formatListDate(fechaMinimaPago.value)}`
     ok = false
   }
 

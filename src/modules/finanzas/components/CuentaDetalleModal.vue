@@ -438,6 +438,7 @@ const iniciarPagoCuota = (idCuota: number) => {
     numero_comprobante: c.numero_comprobante ?? null,
     comprobante: `Cuota ${cuota.numeroCuota} de ${c.numero_cuotas_total ?? '?'}`,
     fecha_emision: c.fecha_emision,
+    fecha_minima_pago: c.fecha_minima_pago,
     fecha_vencimiento: cuota.fechaVencimiento,
     monto_pendiente: cuota.montoPendiente,
     monto_abonado: cuota.montoAbonado,
