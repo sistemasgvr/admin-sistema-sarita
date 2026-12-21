@@ -6,6 +6,45 @@ export type TipoEventoEstadoBalon =
   | 'BAJA_APROBADA'
   | 'BAJA_RECHAZADA'
   | 'REACTIVACION'
+  | 'CAMBIO_MANUAL'
+
+export type TipoProcesoPendienteBalon =
+  | 'ACTIVIDAD'
+  | 'RESERVA_VENTA'
+  | 'RESERVA_ORDEN_SALIDA'
+  | 'RUTA_PUEBLO'
+  | 'RECARGA_PLANTA'
+  | 'MANTENIMIENTO'
+  | 'PRESTAMO'
+  | 'SOLICITUD_BAJA'
+
+/** Proceso que el cilindro aún tiene abierto (GET /balones/:id/procesos-pendientes). */
+export interface BalonProcesoPendiente {
+  tipo: TipoProcesoPendienteBalon
+  id_referencia: number
+  descripcion: string
+  /** Documento que respalda el proceso (OS, venta, préstamo…). */
+  documento?: string | null
+  estado_proceso?: string | null
+  fecha?: string | null
+}
+
+/** Dónde / con quién está el cilindro y qué movimiento dejó su estado actual. */
+export interface BalonContextoEstado {
+  estado?: string | null
+  en_poder_de?: string | null
+  almacen?: string | null
+  ultimo_movimiento?: {
+    fecha?: string | null
+    tipo?: string | null
+    documento?: string | null
+  } | null
+}
+
+export interface BalonProcesosPendientes {
+  procesos: BalonProcesoPendiente[]
+  contexto: BalonContextoEstado | null
+}
 
 export interface BalonEstadoHistorial {
   id: number
@@ -190,6 +229,8 @@ export interface BalonPayload {
   anioFabricacion?: number
   mesFabricacion?: number
   idPlanta?: number
+  /** Comentario obligatorio al cambiar el estado a mano (edición). */
+  motivoCambioEstado?: string
 }
 
 export type CreateBalonPayload = BalonPayload

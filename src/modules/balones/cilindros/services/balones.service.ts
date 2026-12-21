@@ -5,6 +5,7 @@ import type {
   BalonEstadoHistorial,
   BalonListFilters,
   BalonPhHistorial,
+  BalonProcesosPendientes,
   CreateBalonPayload,
   DarBajaBalonPayload,
   DeleteBalonResponse,
@@ -61,6 +62,10 @@ export const balonesService = {
     return apiGetPaginated<BalonEstadoHistorial>(`/balones/${idBalon}/estado-historial`, {
       params,
     })
+  },
+
+  listarProcesosPendientes(idBalon: number) {
+    return apiGet<BalonProcesosPendientes>(`/balones/${idBalon}/procesos-pendientes`)
   },
 
   restaurar(idBalon: number, payload: RestaurarBalonPayload) {

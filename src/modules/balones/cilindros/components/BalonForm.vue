@@ -175,20 +175,41 @@
           </div>
         </DetailSectionCard>
 
+        <div
+          v-if="estadoCambiado && estadoConfirmado != null"
+          role="status"
+          class="flex flex-col gap-2 rounded-lg border border-warning-200 bg-warning-50 px-4 py-3 text-sm text-warning-800 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-300 sm:flex-row sm:items-start sm:justify-between lg:col-span-2"
+        >
+          <div class="flex min-w-0 items-start gap-2">
+            <AppIcon :name="ICONS.alertTriangle" :size="16" class="mt-0.5 shrink-0" />
+            <div class="min-w-0">
+              <p>
+                Cambio manual de estado:
+                <strong>{{ etiquetaEstado(balonDetalle?.id_estado_balon) }}</strong> →
+                <strong>{{ etiquetaEstado(idEstadoBalon) }}</strong>
+                <template v-if="procesosPendientes.length">
+                  · {{ procesosPendientes.length === 1 ? '1 proceso pendiente' : `${procesosPendientes.length} procesos pendientes` }}
+                </template>
+              </p>
+              <p class="mt-0.5 break-words opacity-90">Motivo: {{ motivoCambioEstado }}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="shrink-0 self-start rounded-lg border border-warning-300 px-3 py-1.5 text-theme-xs font-medium hover:bg-warning-100 dark:border-warning-500/40 dark:hover:bg-warning-500/20"
+            :disabled="isSubmitting"
+            @click="abrirModalCambioEstado"
+          >
+            Revisar
+          </button>
+        </div>
+
         <DetailSectionCard
           data-tutorial="balon-propiedad"
           title="Propiedad"
           :icon="ICONS.mapPin"
           help="De quién es el envase: cliente pide un cliente (no proveedor); planta pide el proveedor. El almacén donde está va en Datos."
         >
-          <div
-            v-if="avisoLiberacionPropietario"
-            role="alert"
-            class="mb-4 flex items-start gap-2 rounded-lg border border-warning-200 bg-warning-50 px-3 py-2.5 text-sm text-warning-800 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-300"
-          >
-            <AppIcon :name="ICONS.alertTriangle" :size="16" class="mt-0.5 shrink-0" />
-            <p>{{ avisoLiberacionPropietario }}</p>
-          </div>
           <div class="grid grid-cols-1 !gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <AppSelect
               v-model="idPropietario"
@@ -383,6 +404,20 @@
       Cargando datos del cilindro...
     </div>
 
+    <BalonCambioEstadoModal
+      v-model="modalCambioEstadoOpen"
+      :codigo-balon="balonDetalle?.codigo_balon"
+      :estado-actual="etiquetaEstado(balonDetalle?.id_estado_balon)"
+      :estado-nuevo="etiquetaEstado(idEstadoBalon)"
+      :procesos="procesosPendientes"
+      :contexto="procesosPendientesQuery.data.value?.contexto ?? null"
+      :cargando="procesosPendientesQuery.isFetching.value"
+      :requiere-cliente="estadoRequiereCliente"
+      :motivo-inicial="motivoCambioEstado ?? ''"
+      :id-cliente-inicial="idClienteUbicacion ?? undefined"
+      @confirmar="onConfirmarCambioEstado"
+      @cancelar="onCancelarCambioEstado"
+    />
     <ListaOpcionFormModal
       v-model="marcaModalOpen"
       :id-lista="ListaIds.MARCA_CILINDRO"
@@ -434,11 +469,16 @@ import {
   useCreateBalonMutation,
   useUpdateBalonMutation,
 } from '@/modules/balones/cilindros/composables/useBalonMutations'
-import { useBalonQuery } from '@/modules/balones/cilindros/composables/useBalonesQuery'
+import {
+  useBalonQuery,
+  useProcesosPendientesQuery,
+} from '@/modules/balones/cilindros/composables/useBalonesQuery'
+import { formatListaOpcionLabel } from '@/shared/utils/formatListaOpcion'
 import { useTiposBalonQuery } from '@/modules/balones/tipos-balon/composables/useTiposBalonQuery'
 import TipoBalonSelectField from '@/modules/balones/tipos-balon/components/TipoBalonSelectField.vue'
 import type { TipoBalon } from '@/modules/balones/tipos-balon/interfaces/tipo-balon.interface'
 import BalonBarcodeScanButton from '@/modules/balones/cilindros/components/BalonBarcodeScanButton.vue'
+import BalonCambioEstadoModal from '@/modules/balones/cilindros/components/BalonCambioEstadoModal.vue'
 import type {
   Balon,
   BalonFormMode,
@@ -455,7 +495,6 @@ import {
 import { AppCheckbox, AppDatePicker, AppInput, AppSelect, AppSelectWithCreate, AppTextarea } from '@/shared/components'
 import AppIcon from '@/shared/components/AppIcon.vue'
 import DetailSectionCard from '@/shared/components/detail/DetailSectionCard.vue'
-import { toastInfo, toastWarning } from '@/shared/composables/useToast'
 import FormCardsLayout from '@/shared/components/detail/FormCardsLayout.vue'
 import { ICONS } from '@/shared/constants/icons'
 import { ListaIds } from '@/shared/constants/lista-ids'
@@ -505,6 +544,22 @@ const isLoadingBalon = computed(
   () => props.mode === 'edit' && props.active && balonQuery.isFetching.value,
 )
 const balonDetalle = computed(() => balonQuery.data.value ?? null)
+
+const procesosPendientesQuery = useProcesosPendientesQuery(
+  balonIdRef,
+  computed(() => props.mode === 'edit' && props.active),
+)
+const procesosPendientes = computed(() => procesosPendientesQuery.data.value?.procesos ?? [])
+
+/** Estados que dejan el cilindro en manos de un cliente: exigen identificarlo. */
+const ESTADOS_CON_CLIENTE = new Set(['PRESTADO_CLIENTE', 'EN_PODER_CLIENTE'])
+
+/** Edición con el estado distinto al guardado: cambio manual que se valida y se justifica. */
+function esCambioManualEstado(idEstado: unknown): boolean {
+  if (props.mode !== 'edit' || !balonDetalle.value) return false
+  if (idEstado == null || String(idEstado) === '') return false
+  return Number(idEstado) !== Number(balonDetalle.value.id_estado_balon ?? 0)
+}
 
 const tiposBalonFilters = ref({ pagina: 1, limite: 200 })
 const tiposBalonQuery = useTiposBalonQuery(tiposBalonFilters)
@@ -584,7 +639,17 @@ const { defineField, handleSubmit, resetForm, errors, isSubmitting } = useForm({
         'El almacén es obligatorio',
         (value) => value != null,
       ),
-      idClienteUbicacion: optionalNumber(),
+      idClienteUbicacion: optionalNumber().test(
+        'cliente-estado-requerido',
+        'Selecciona el cliente que tiene el cilindro',
+        function (value) {
+          const idEstado = this.parent.idEstadoBalon
+          if (esCambioManualEstado(idEstado) && ESTADOS_CON_CLIENTE.has(nombreEstadoBalon(idEstado))) {
+            return value != null
+          }
+          return true
+        },
+      ),
       idPropietario: requiredSelect('El propietario'),
       idClientePropietario: optionalNumber().test(
         'cliente-propietario-requerido',
@@ -621,6 +686,16 @@ const { defineField, handleSubmit, resetForm, errors, isSubmitting } = useForm({
         .max(30, 'La vigencia máxima es 30 años'),
       presionActual: optionalNumber(),
       observacion: optionalString().max(500, 'Máximo 500 caracteres'),
+      motivoCambioEstado: optionalString()
+        .max(400, 'Máximo 400 caracteres')
+        .test(
+          'motivo-cambio-estado-requerido',
+          'Indica el motivo del cambio de estado (mínimo 10 caracteres)',
+          function (value) {
+            if (!esCambioManualEstado(this.parent.idEstadoBalon)) return true
+            return (value ?? '').trim().length >= 10
+          },
+        ),
     }),
   ),
   initialValues: {
@@ -650,6 +725,7 @@ const { defineField, handleSubmit, resetForm, errors, isSubmitting } = useForm({
     vigenciaPhAnios: undefined as number | undefined,
     presionActual: undefined as number | undefined,
     observacion: '',
+    motivoCambioEstado: '',
   },
 })
 
@@ -679,6 +755,57 @@ const [anioFabricacion, anioFabricacionAttrs] = defineField('anioFabricacion')
 const [vigenciaPhAnios, vigenciaPhAniosAttrs] = defineField('vigenciaPhAnios')
 const [presionActual, presionActualAttrs] = defineField('presionActual')
 const [observacion, observacionAttrs] = defineField('observacion')
+const [motivoCambioEstado] = defineField('motivoCambioEstado')
+
+const estadoCambiado = computed(() => esCambioManualEstado(idEstadoBalon.value))
+const estadoRequiereCliente = computed(
+  () => estadoCambiado.value && ESTADOS_CON_CLIENTE.has(nombreEstadoBalon(idEstadoBalon.value)),
+)
+
+function etiquetaEstado(id: unknown): string {
+  const nombre = estadoBalonQuery.data.value?.find((opcion) => opcion.id === Number(id))?.nombre
+  return nombre ? formatListaOpcionLabel(nombre) : 'Sin estado'
+}
+
+/*
+ * Cambio manual de estado: al elegir otro estado se abre el modal con los procesos
+ * pendientes. Confirmar guarda motivo (y cliente) en el formulario; cancelar vuelve
+ * al estado anterior.
+ */
+const modalCambioEstadoOpen = ref(false)
+/** Estado ya confirmado en el modal (con su motivo). */
+const estadoConfirmado = ref<number | null>(null)
+/** Valor del select antes de elegir el estado que abrió el modal. */
+let estadoAntesDelCambio: number | undefined
+
+function abrirModalCambioEstado() {
+  modalCambioEstadoOpen.value = true
+}
+
+watch(idEstadoBalon, (nuevo, anterior) => {
+  if (!props.active || props.mode !== 'edit') return
+  if (!esCambioManualEstado(nuevo)) {
+    // Volvió al estado guardado: no hay cambio manual que justificar.
+    estadoConfirmado.value = null
+    motivoCambioEstado.value = ''
+    return
+  }
+  if (Number(nuevo) === estadoConfirmado.value) return
+  estadoAntesDelCambio = anterior != null && String(anterior) !== '' ? Number(anterior) : undefined
+  modalCambioEstadoOpen.value = true
+})
+
+function onConfirmarCambioEstado(datos: { motivo: string; idCliente?: number }) {
+  motivoCambioEstado.value = datos.motivo
+  if (datos.idCliente != null) idClienteUbicacion.value = datos.idCliente
+  estadoConfirmado.value = idEstadoBalon.value != null ? Number(idEstadoBalon.value) : null
+}
+
+function onCancelarCambioEstado() {
+  // Si ya había un cambio confirmado y solo se revisaba, se conserva.
+  if (estadoConfirmado.value != null && Number(idEstadoBalon.value) === estadoConfirmado.value) return
+  idEstadoBalon.value = estadoAntesDelCambio ?? balonDetalle.value?.id_estado_balon ?? undefined
+}
 
 /** UI: primero decidir si tiene órgano; solo entonces mostrar select + sello. */
 const tieneOrganoInspector = computed({
@@ -831,21 +958,6 @@ watch(idClientePropietario, (id) => {
   }
 })
 
-/*
- * Liberación del propietario (solo al editar): si el usuario pasa el cilindro a
- * DISPONIBLE y está en un almacén nuestro, deja de ser del cliente / planta y
- * pasa a EMPRESA. Se avisa en pantalla y, si el usuario cambia de idea (otro
- * estado o sin almacén) antes de guardar, se restaura el propietario anterior.
- */
-const PROPIETARIOS_LIBERABLES = new Set(['CLIENTE', 'GARANTIA_CLIENTE', 'PLANTA'])
-const avisoLiberacionPropietario = ref<string | null>(null)
-let respaldoPropietario: {
-  idPropietario?: number
-  idClientePropietario?: number
-  idPlanta?: number
-  idClienteUbicacion?: number
-} | null = null
-
 function nombreEstadoBalon(id: unknown): string {
   return (
     estadoBalonQuery.data.value
@@ -853,79 +965,6 @@ function nombreEstadoBalon(id: unknown): string {
       ?.nombre?.toUpperCase() ?? ''
   )
 }
-
-function descripcionPropietarioActual(): string {
-  const nombre = propietarioSeleccionadoNombre.value
-  const detalle = balonDetalle.value
-  if (nombre === 'PLANTA') {
-    const planta =
-      detalle?.id_planta === Number(idPlanta.value) ? detalle?.nombre_planta : null
-    return planta ? `la planta ${planta}` : 'la planta'
-  }
-  const cliente =
-    detalle?.id_cliente_propietario === Number(idClientePropietario.value)
-      ? detalle?.nombre_cliente_propietario
-      : null
-  return cliente ? `el cliente ${cliente}` : 'el cliente'
-}
-
-function limpiarLiberacionPropietario() {
-  respaldoPropietario = null
-  avisoLiberacionPropietario.value = null
-}
-
-watch([idEstadoBalon, idAlmacen], () => {
-  if (props.mode !== 'edit' || !props.active || !balonDetalle.value) return
-
-  const estadoOriginal = balonDetalle.value.id_estado_balon
-  const pasaADisponible =
-    idEstadoBalon.value != null &&
-    Number(idEstadoBalon.value) !== Number(estadoOriginal ?? 0) &&
-    nombreEstadoBalon(idEstadoBalon.value) === 'DISPONIBLE' &&
-    idAlmacen.value != null
-
-  if (pasaADisponible) {
-    if (respaldoPropietario) return
-    if (!PROPIETARIOS_LIBERABLES.has(propietarioSeleccionadoNombre.value)) return
-    const idEmpresa = idOpcionLista(propietarioQuery.data.value, 'EMPRESA')
-    if (!idEmpresa) return
-
-    const anterior = descripcionPropietarioActual()
-    respaldoPropietario = {
-      idPropietario: idPropietario.value != null ? Number(idPropietario.value) : undefined,
-      idClientePropietario: idClientePropietario.value,
-      idPlanta: idPlanta.value,
-      idClienteUbicacion: idClienteUbicacion.value,
-    }
-    idPropietario.value = idEmpresa
-    idClientePropietario.value = undefined
-    idPlanta.value = undefined
-    idClienteUbicacion.value = undefined
-
-    avisoLiberacionPropietario.value =
-      `Cilindro liberado: al quedar DISPONIBLE en almacén deja de pertenecer a ${anterior} ` +
-      'y pasa a EMPRESA. Revisa antes de guardar; si cambias el estado se restaura el propietario.'
-    toastWarning(`Propietario liberado: ${anterior} → EMPRESA`)
-    return
-  }
-
-  if (respaldoPropietario) {
-    const respaldo = respaldoPropietario
-    limpiarLiberacionPropietario()
-    idPropietario.value = respaldo.idPropietario
-    idClientePropietario.value = respaldo.idClientePropietario
-    idPlanta.value = respaldo.idPlanta
-    idClienteUbicacion.value = respaldo.idClienteUbicacion
-    toastInfo('Se restauró el propietario anterior del cilindro.')
-  }
-})
-
-// Si el usuario elige otro propietario a mano tras la liberación, manda su elección.
-watch(idPropietario, (id) => {
-  if (!respaldoPropietario) return
-  const idEmpresa = idOpcionLista(propietarioQuery.data.value, 'EMPRESA')
-  if (Number(id) !== idEmpresa) limpiarLiberacionPropietario()
-})
 
 watch(codigoBalon, (codigo) => {
   if (props.mode === 'create' && codigo && !numeroSerie.value) {
@@ -961,6 +1000,7 @@ const buildPayload = (
     vigenciaPhAnios?: number
     presionActual?: number
     observacion: string
+    motivoCambioEstado?: string
   },
   userId: number,
 ) => {
@@ -982,9 +1022,12 @@ const buildPayload = (
     fechaRegistro: values.fechaRegistro || undefined,
     numeroRecepcion: values.numeroRecepcion || undefined,
     idAlmacen: values.idAlmacen,
-    idClienteUbicacion: requiereClientePropietario.value
-      ? values.idClientePropietario
-      : undefined,
+    // Al pasar a mano a préstamo / en poder de cliente manda el cliente elegido en el aviso.
+    idClienteUbicacion: estadoRequiereCliente.value
+      ? values.idClienteUbicacion
+      : requiereClientePropietario.value
+        ? values.idClientePropietario
+        : undefined,
     idPropietario: values.idPropietario,
     idClientePropietario: requiereClientePropietario.value ? values.idClientePropietario : undefined,
     idReferencia: values.idReferencia,
@@ -1004,11 +1047,15 @@ const buildPayload = (
         : vigenciaTipoAnios.value,
     presionActual: values.presionActual,
     observacion: values.observacion || undefined,
+    motivoCambioEstado: estadoCambiado.value
+      ? values.motivoCambioEstado?.trim() || undefined
+      : undefined,
   }
 }
 
 const syncFormValues = () => {
-  limpiarLiberacionPropietario()
+  estadoConfirmado.value = null
+  modalCambioEstadoOpen.value = false
   const data = balonDetalle.value
   const mesFromDate =
     data?.mes_fabricacion ??
@@ -1043,6 +1090,7 @@ const syncFormValues = () => {
       vigenciaPhAnios: data?.vigencia_prueba_hidrostatica_anios ?? undefined,
       presionActual: data?.presion_actual ?? undefined,
       observacion: data?.observacion ?? '',
+      motivoCambioEstado: '',
     },
   })
 }
@@ -1122,6 +1170,7 @@ const applyCreateForm = () => {
       vigenciaPhAnios: undefined,
       presionActual: undefined,
       observacion: '',
+      motivoCambioEstado: '',
     },
   })
   aplicarDefaultsCreacion()
@@ -1168,6 +1217,10 @@ const onSubmit = handleSubmit(async (values) => {
     emit('saved')
   } catch {
     // toast en mutation
+  }
+}, ({ errors: erroresForm }) => {
+  if (erroresForm.motivoCambioEstado || erroresForm.idClienteUbicacion) {
+    modalCambioEstadoOpen.value = true
   }
 })
 

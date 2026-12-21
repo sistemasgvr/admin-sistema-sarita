@@ -241,12 +241,12 @@
         </DetailSectionCard>
 
         <DetailSectionCard
-          title="Historial de baja y activación"
+          title="Historial de estados"
           :icon="ICONS.refreshCw"
           :full-width="true"
         >
           <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
-            Registro de solicitudes, aprobaciones, rechazos y reactivaciones del cilindro.
+            Registro de bajas, reactivaciones y cambios manuales de estado del cilindro.
           </p>
           <div
             v-if="estadoHistorialRows.length"
@@ -507,6 +507,7 @@ const eventoBadgeColor = (tipo: TipoEventoEstadoBalon | string): BadgeColor => {
   if (tipo === 'BAJA_APROBADA') return 'error'
   if (tipo === 'BAJA_RECHAZADA') return 'warning'
   if (tipo === 'REACTIVACION') return 'success'
+  if (tipo === 'CAMBIO_MANUAL') return 'warning'
   return 'neutral'
 }
 

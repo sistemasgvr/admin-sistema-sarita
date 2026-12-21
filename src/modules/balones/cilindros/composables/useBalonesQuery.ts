@@ -28,6 +28,18 @@ export function usePhHistorialQuery(id: Ref<number | null | undefined>) {
   })
 }
 
+/** Procesos abiertos del cilindro; se consulta al editar para advertir antes de cambiar el estado. */
+export function useProcesosPendientesQuery(
+  id: Ref<number | null | undefined>,
+  enabled: Ref<boolean> = computed(() => true),
+) {
+  return useQuery({
+    queryKey: computed(() => balonesQueryKeys.procesosPendientes(id.value ?? 0)),
+    queryFn: () => balonesService.listarProcesosPendientes(id.value!),
+    enabled: computed(() => enabled.value && id.value != null && id.value > 0),
+  })
+}
+
 export function useEstadoHistorialQuery(id: Ref<number | null | undefined>) {
   return useQuery({
     queryKey: computed(() => balonesQueryKeys.estadoHistorial(id.value ?? 0)),

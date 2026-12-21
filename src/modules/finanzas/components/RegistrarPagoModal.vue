@@ -1,48 +1,40 @@
 <template>
   <AppModal v-model="open" :title="titulo" :subtitle="subtitulo" size="md" :z-index="100000">
-    <div v-if="cuenta" class="space-y-4">
-      <!-- Resumen de la cuenta -->
-      <div class="grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-4 dark:bg-white/[0.03]">
-        <div>
-          <p class="text-xs text-gray-400 dark:text-gray-500">{{ terceroLabel }}</p>
-          <p class="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+    <div v-if="cuenta" class="space-y-5">
+      <!-- Resumen de la cuenta: quién, qué comprobante y cuánto falta -->
+      <div
+        class="flex items-center justify-between gap-4 rounded-2xl border border-gray-100 bg-gray-50/70 px-4 py-3.5 dark:border-gray-800 dark:bg-white/[0.03]"
+      >
+        <div class="min-w-0">
+          <p class="text-theme-xs text-gray-400 dark:text-gray-500">{{ terceroLabel }}</p>
+          <p class="truncate text-sm font-semibold text-gray-800 dark:text-white/90" :title="cuenta.tercero">
             {{ cuenta.tercero }}
           </p>
+          <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-theme-xs">
+            <span
+              class="rounded-md bg-white px-1.5 py-0.5 font-medium text-gray-600 ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700"
+            >
+              {{ cuenta.comprobante || 'Sin comprobante' }}
+            </span>
+            <span
+              v-if="cuenta.fecha_vencimiento"
+              :class="vencida ? 'text-error-600 dark:text-error-500' : 'text-gray-500 dark:text-gray-400'"
+            >
+              {{ vencida ? 'Venció' : 'Vence' }} el {{ formatListDate(cuenta.fecha_vencimiento) }}
+            </span>
+          </div>
         </div>
-        <div>
-          <p class="text-xs text-gray-400 dark:text-gray-500">Comprobante</p>
-          <p class="text-sm text-gray-700 dark:text-gray-300">{{ cuenta.comprobante || '—' }}</p>
-        </div>
-        <div>
-          <p class="text-xs text-gray-400 dark:text-gray-500">Saldo pendiente</p>
-          <p class="text-sm font-semibold text-rose-600 dark:text-rose-400">
+        <div class="shrink-0 text-right">
+          <p class="text-theme-xs text-gray-400 dark:text-gray-500">Saldo pendiente</p>
+          <p class="text-xl font-semibold tabular-nums text-gray-800 dark:text-white/90">
             {{ formatCurrency(cuenta.saldo) }}
-          </p>
-        </div>
-        <div>
-          <p class="text-xs text-gray-400 dark:text-gray-500">Vencimiento</p>
-          <p class="text-sm text-gray-700 dark:text-gray-300">
-            {{ formatListDate(cuenta.fecha_vencimiento) }}
           </p>
         </div>
       </div>
 
+      <!-- Monto y fecha -->
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <AppSelect
-          v-model="idSucursalSelect"
-          label="Caja abierta"
-          required
-          :options="sucursalOptions"
-          :placeholder="cargandoCajas ? 'Consultando cajas abiertas...' : 'Selecciona una caja'"
-          :disabled="mutation.isPending.value || cargandoCajas"
-          :error="errorCajas || errores.idSucursal"
-          hint="Se precarga si hay una sola caja abierta para la fecha del pago."
-        />
-        <button v-if="errorCajas" type="button" class="text-sm text-brand-500" @click="recargaCajas++">
-          Volver a consultar cajas
-        </button>
-
-        <AppFormField label="Monto" required :error="errorMontoDisplay">
+        <AppFormField label="Monto" required :error="errorMontoDisplay" :hint="ayudaMonto">
           <MoneyInput
             v-model="form.monto"
             placeholder="0.00"
@@ -58,31 +50,107 @@
             :state="errores.fechaPago ? 'error' : 'default'"
           />
         </AppFormField>
-
-        <AppFormField label="Referencia">
-          <AppInput v-model="form.referencia" type="text" placeholder="Opcional" />
-        </AppFormField>
       </div>
 
-      <MedioPagoCuentaField
-        v-model:id-medio-pago="form.idMedioPago"
-        v-model:id-cuenta-bancaria="form.idCuentaBancaria"
-        v-model:numero-operacion="form.numeroOperacion"
-        v-model:valido="pagoValido"
-        :disabled="mutation.isPending.value"
-        :mostrar-errores="intentoEnvio"
-        mostrar-siempre-numero-operacion
-        excluir-credito
-      />
+      <div v-if="!esPagoTotal" class="-mt-4 flex">
+        <button
+          type="button"
+          class="text-theme-xs font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400"
+          @click="form.monto = roundMoney(cuenta.saldo).toFixed(2)"
+        >
+          Usar el saldo completo ({{ formatCurrency(cuenta.saldo) }})
+        </button>
+      </div>
 
-      <AppFormField label="Observación" :error="errores.observacion" :help="`Máximo ${MAX_OBSERVACION_PAGO} caracteres`">
-        <AppTextarea
-          v-model="form.observacion"
-          :rows="2"
-          :maxlength="MAX_OBSERVACION_PAGO"
-          placeholder="Opcional"
+      <!-- Medio de pago y caja -->
+      <div class="space-y-3">
+        <MedioPagoCuentaField
+          v-model:id-medio-pago="form.idMedioPago"
+          v-model:id-cuenta-bancaria="form.idCuentaBancaria"
+          v-model:numero-operacion="form.numeroOperacion"
+          v-model:valido="pagoValido"
+          :disabled="mutation.isPending.value"
+          :mostrar-errores="intentoEnvio"
+          :mostrar-siempre-numero-operacion="Boolean(medioSeleccionado) && !esEfectivo"
+          numero-operacion-opcional
+          medio-requerido
+          excluir-credito
         />
-      </AppFormField>
+
+        <!-- Solo el efectivo exige caja abierta; hay una caja por jornada, así que se toma sola. -->
+        <div
+          v-if="avisoCaja"
+          class="flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-theme-sm"
+          :class="avisoCajaClases"
+          role="status"
+        >
+          <AppIcon :name="avisoCajaIcono" :size="18" class="mt-px shrink-0" />
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">{{ avisoCaja.titulo }}</p>
+            <p class="mt-0.5 opacity-90">{{ avisoCaja.texto }}</p>
+            <button
+              v-if="avisoCaja.tipo === 'error'"
+              type="button"
+              class="mt-1.5 font-medium underline underline-offset-2 hover:no-underline"
+              @click="recargaCajas++"
+            >
+              Volver a consultar
+            </button>
+          </div>
+        </div>
+
+        <AppSelect
+          v-if="esEfectivo && cajasAbiertas.length > 1"
+          v-model="idSucursalSelect"
+          label="Caja"
+          required
+          :options="sucursalOptions"
+          placeholder="Selecciona la caja"
+          :disabled="mutation.isPending.value"
+          :error="errores.idSucursal"
+        />
+      </div>
+
+      <!-- Datos opcionales, plegados para no alargar el modal -->
+      <div class="border-t border-gray-100 pt-4 dark:border-gray-800">
+        <button
+          type="button"
+          class="flex w-full items-center justify-between text-sm font-medium text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white/90"
+          :aria-expanded="mostrarOpcionales"
+          @click="mostrarOpcionales = !mostrarOpcionales"
+        >
+          <span>
+            Referencia y observación
+            <span class="font-normal text-gray-400 dark:text-gray-500">(opcional)</span>
+          </span>
+          <AppIcon
+            :name="ICONS.chevronDown"
+            :size="16"
+            class="transition-transform duration-200"
+            :class="mostrarOpcionales ? 'rotate-180' : ''"
+          />
+        </button>
+
+        <div v-if="mostrarOpcionales" class="mt-3 space-y-4">
+          <AppFormField label="Referencia" optional>
+            <AppInput v-model="form.referencia" type="text" placeholder="Ej. abono acordado por teléfono" />
+          </AppFormField>
+
+          <AppFormField
+            label="Observación"
+            optional
+            :error="errores.observacion"
+            :hint="`${form.observacion.length}/${MAX_OBSERVACION_PAGO} caracteres`"
+          >
+            <AppTextarea
+              v-model="form.observacion"
+              :rows="2"
+              :maxlength="MAX_OBSERVACION_PAGO"
+              placeholder="Nota interna del pago"
+            />
+          </AppFormField>
+        </div>
+      </div>
     </div>
 
     <template #footer>
@@ -141,9 +209,12 @@ import { cajaService } from '@/modules/caja/services/caja.service'
 import type { CajaSesion } from '@/modules/caja/interfaces/caja.interface'
 import { fetchAllPaginated } from '@/shared/utils/pagination'
 import AppFormField from '@/shared/components/form/AppFormField.vue'
+import AppIcon from '@/shared/components/AppIcon.vue'
+import { ICONS } from '@/shared/constants/icons'
 import { useMoneyField } from '@/shared/composables/useMoneyField'
 import { useAuthStore } from '@/modules/auth/stores/auth.store'
 import MedioPagoCuentaField from '@/modules/finanzas/components/MedioPagoCuentaField.vue'
+import { useMediosPagoQuery } from '@/modules/finanzas/composables/useMediosPagoQuery'
 import { useRegistrarPagoMutation } from '@/modules/finanzas/composables/usePagoMutations'
 import { finanzasService } from '@/modules/finanzas/services/finanzas.service'
 import type {
@@ -229,11 +300,101 @@ const { error: errorMonto, valido: montoValido, onBlur: onBlurMonto } = useMoney
   moneyOpts,
 )
 const errorMontoDisplay = computed(() => errores.monto || errorMonto.value)
+
+const mediosQuery = useMediosPagoQuery()
+const medioSeleccionado = computed(
+  () => (mediosQuery.data.value ?? []).find((m) => m.id === form.idMedioPago) ?? null,
+)
+/** Solo el efectivo exige caja abierta (misma regla que compras y que el backend). */
+const esEfectivo = computed(() => medioSeleccionado.value?.esEfectivo === true)
+const cajaEfectivoLista = computed(
+  () =>
+    !esEfectivo.value ||
+    (!cargandoCajas.value &&
+      !errorCajas.value &&
+      cajasAbiertas.value.some((s) => s.idSucursal === form.idSucursal)),
+)
+
+const nombreMedio = (nombre: string) => nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase()
+type AvisoCaja = { tipo: 'info' | 'ok' | 'error' | 'cargando'; titulo: string; texto: string }
+const avisoCaja = computed<AvisoCaja | null>(() => {
+  const medio = medioSeleccionado.value
+  if (!medio) return null
+  const fecha = form.fechaPago ? formatListDate(form.fechaPago) : 'la fecha del pago'
+  if (!medio.esEfectivo) {
+    return {
+      tipo: 'info',
+      titulo: 'No necesita caja abierta',
+      texto: `${esCobrar.value ? 'El cobro' : 'El pago'} con ${nombreMedio(medio.nombre)} no mueve el efectivo del arqueo; se registra con fecha ${fecha}.`,
+    }
+  }
+  if (cargandoCajas.value) {
+    return { tipo: 'cargando', titulo: 'Buscando la caja del día', texto: `Consultando la caja del ${fecha}...` }
+  }
+  if (errorCajas.value) return { tipo: 'error', titulo: 'Sin caja para el efectivo', texto: errorCajas.value }
+  if (cajasAbiertas.value.length > 1) {
+    return {
+      tipo: 'info',
+      titulo: 'Varias cajas abiertas',
+      texto: `Hay más de una caja abierta el ${fecha}: elige de cuál ${esCobrar.value ? 'entra' : 'sale'} el efectivo.`,
+    }
+  }
+  const caja = cajasAbiertas.value[0]
+  if (!caja) return null
+  const sucursal = caja.nombreSucursal || `Sucursal ${caja.idSucursal}`
+  return {
+    tipo: 'ok',
+    titulo: `${esCobrar.value ? 'Entra a' : 'Sale de'} la caja #${caja.id}`,
+    texto: `Caja abierta de ${sucursal} del ${fecha}.`,
+  }
+})
+const avisoCajaIcono = computed(() => {
+  switch (avisoCaja.value?.tipo) {
+    case 'error':
+      return ICONS.alertCircle
+    case 'ok':
+      return ICONS.cashRegister
+    case 'cargando':
+      return ICONS.calendar
+    default:
+      return ICONS.info
+  }
+})
+
+const montoNum = computed(() => parseMoneyInput(form.monto))
+const esPagoTotal = computed(
+  () => montoNum.value != null && roundMoney(montoNum.value) === roundMoney(props.cuenta?.saldo),
+)
+const ayudaMonto = computed(() => {
+  const saldo = roundMoney(props.cuenta?.saldo)
+  const monto = montoNum.value
+  if (monto == null || monto <= 0 || roundMoney(monto) > saldo) return undefined
+  const resto = roundMoney(saldo - roundMoney(monto))
+  return resto > 0 ? `Quedará un saldo de ${formatCurrency(resto)}` : 'Cancela la cuenta por completo'
+})
+const vencida = computed(() => {
+  const v = props.cuenta?.fecha_vencimiento
+  return Boolean(v && v < hoy())
+})
+const mostrarOpcionales = ref(false)
+const avisoCajaClases = computed(() => {
+  switch (avisoCaja.value?.tipo) {
+    case 'error':
+      return 'border-error-500/30 bg-error-500/10 text-error-600 dark:text-error-500'
+    case 'ok':
+      return 'border-success-500/30 bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-500'
+    case 'info':
+      return 'border-brand-100 bg-brand-50 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300'
+    default:
+      return 'border-gray-200 bg-gray-50 text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400'
+  }
+})
+
 const formularioValido = computed(
   () =>
     montoValido.value &&
-    form.idSucursal != null &&
-    !cargandoCajas.value && !errorCajas.value &&
+    form.idMedioPago != null &&
+    cajaEfectivoLista.value &&
     pagoValido.value &&
     Boolean(form.fechaPago) &&
     (!props.cuenta?.fecha_emision || form.fechaPago >= props.cuenta.fecha_emision),
@@ -253,6 +414,7 @@ const resetForm = () => {
   form.numeroOperacion = ''
   form.referencia = ''
   form.observacion = ''
+  mostrarOpcionales.value = false
   errores.monto = undefined
   errores.fechaPago = undefined
   errores.observacion = undefined
@@ -285,10 +447,10 @@ watch(
       if (cajasAbiertas.value.length === 1) {
         form.idSucursal = cajasAbiertas.value[0]!.idSucursal!
       } else if (!cajasAbiertas.value.length) {
-        errorCajas.value = 'No hay cajas abiertas con sucursal para esta fecha. Abre la caja en Ventas → Caja.'
+        errorCajas.value = `No hay caja abierta el ${formatListDate(fecha)}. Para ${esCobrar.value ? 'cobrar' : 'pagar'} en efectivo abre la caja de ese día en Ventas → Caja, o usa otro medio (tarjeta, Yape, transferencia).`
       }
     } catch {
-      if (vigente) errorCajas.value = 'No se pudieron consultar las cajas abiertas. Vuelve a intentarlo.'
+      if (vigente) errorCajas.value = 'No se pudo consultar la caja de esta fecha.'
     } finally {
       if (vigente) cargandoCajas.value = false
     }
@@ -318,8 +480,10 @@ const validar = (): boolean => {
   errores.observacion = undefined
   let ok = true
 
-  if (cargandoCajas.value || errorCajas.value || !cajasAbiertas.value.some((s) => s.idSucursal === form.idSucursal)) {
-    errores.idSucursal = 'Selecciona una caja abierta para el pago'
+  if (!form.idMedioPago) ok = false
+
+  if (!cajaEfectivoLista.value) {
+    errores.idSucursal = 'Selecciona la caja de la que sale el efectivo'
     ok = false
   }
 
@@ -347,6 +511,7 @@ const validar = (): boolean => {
 
   if (form.observacion.length > MAX_OBSERVACION_PAGO) {
     errores.observacion = `Máximo ${MAX_OBSERVACION_PAGO} caracteres`
+    mostrarOpcionales.value = true
     ok = false
   }
 
