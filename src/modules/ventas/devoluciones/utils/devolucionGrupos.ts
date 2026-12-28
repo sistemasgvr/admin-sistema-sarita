@@ -112,7 +112,7 @@ export function motivoSinGas(grupo: GrupoProducto): string {
     return 'Según el sistema los balones aún no se entregan al cliente: corrige con nota de crédito o anulando la salida.'
   }
   if (situaciones.length && situaciones.every((s) => s === 'RETORNADO' || s === 'DEVUELTO')) {
-    return 'Los balones ya volvieron a la empresa: la venta cerró su ciclo y no corresponde devolución.'
+    return 'Los balones ya volvieron a la empresa: solo puedes devolver dinero.'
   }
   return 'Ya se devolvió o acreditó todo.'
 }

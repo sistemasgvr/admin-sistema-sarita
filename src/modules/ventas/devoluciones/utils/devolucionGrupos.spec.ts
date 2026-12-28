@@ -113,9 +113,9 @@ describe('motivoSinGas', () => {
     )
   })
 
-  it('balones que ya volvieron: la venta cerró su ciclo', () => {
+  it('balones que ya volvieron: solo queda devolver dinero', () => {
     expect(motivoSinGas(grupoCon('RETORNADO', 'DEVUELTO'))).toBe(
-      'Los balones ya volvieron a la empresa: la venta cerró su ciclo y no corresponde devolución.',
+      'Los balones ya volvieron a la empresa: solo puedes devolver dinero.',
     )
   })
 
