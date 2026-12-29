@@ -79,6 +79,18 @@
         <p class="font-medium text-gray-800 dark:text-white/90">{{ row.fecha }}</p>
       </template>
 
+      <template #cell-avance="{ row }">
+        <div v-if="avanceDeFila(row)" class="whitespace-nowrap text-xs">
+          <p :class="claseAvance(row.total_llegados, row.total_cilindros)">
+            Llegaron {{ row.total_llegados }}/{{ row.total_cilindros }}
+          </p>
+          <p :class="claseAvance(row.total_con_comprobante, row.total_cilindros)">
+            Comprobante {{ row.total_con_comprobante }}/{{ row.total_cilindros }}
+          </p>
+        </div>
+        <span v-else class="text-xs text-gray-400">—</span>
+      </template>
+
       <template #cell-total_items="{ value }">
         <span class="tabular-nums">{{ value }}</span>
       </template>
@@ -227,8 +239,10 @@ import DireccionEntregaModal from '../components/DireccionEntregaModal.vue'
 import FinalizarRecargaModal from '../components/FinalizarRecargaModal.vue'
 import LoteProtocoloFormModal from '@/modules/balones/lotes-protocolo/components/LoteProtocoloFormModal.vue'
 import type {
+  AvanceRecargaFiltro,
   CodigoTipoOrdenSalida,
   DocumentoSalidaListFilters,
+  DocumentoSalidaListItem,
 } from '../interfaces/documento-salida.interface'
 import PageBreadcrumb from '@/modules/admin/components/PageBreadcrumb.vue'
 import { useAlmacenesQuery } from '@/modules/configuracion/almacenes/composables/useAlmacenesQuery'
@@ -365,6 +379,22 @@ const gasUnicoSeleccionado = computed(() => {
   return balones.every((b) => b.id_producto_gas_balon === primero) ? primero : null
 })
 
+/** Solo hay avance que mostrar si los cilindros salieron a planta. */
+function avanceDeFila(row: DocumentoSalidaListItem) {
+  return (
+    row.total_llegados != null &&
+    (row.total_cilindros ?? 0) > 0 &&
+    row.nombre_estado_ciclo !== 'BORRADOR' &&
+    row.nombre_estado_ciclo !== 'ANULADA'
+  )
+}
+
+function claseAvance(hechos?: number | null, total?: number | null) {
+  return (hechos ?? 0) >= (total ?? 0)
+    ? 'text-success-600 dark:text-success-500'
+    : 'font-medium text-warning-600 dark:text-orange-400'
+}
+
 const esPlantaExterna = (row: DocSalidaAccionesFuente) =>
   row.nombre_tipo_orden === 'RECARGA_PLANTA_EXTERNA'
 
@@ -484,6 +514,17 @@ const filterFields = computed<DynamicFilterFieldDef[]>(() => [
     options: Object.entries(TIPO_LABELS).map(([value, label]) => ({ value, label })),
   },
   {
+    key: 'avanceRecarga',
+    label: 'Recarga externa',
+    type: 'select',
+    placeholder: 'Todas',
+    options: [
+      { value: 'FALTAN_CILINDROS', label: 'Faltan cilindros' },
+      { value: 'FALTA_COMPROBANTE', label: 'Falta comprobante' },
+      { value: 'COMPLETA', label: 'Completas' },
+    ],
+  },
+  {
     key: 'idEstadoCiclo',
     label: 'Estado',
     type: 'select',
@@ -546,6 +587,7 @@ const columns: TableColumn[] = [
   { key: 'numero', label: 'Número', mobile: 'primary' },
   { key: 'nombre_tipo_orden', label: 'Tipo', mobile: 'badge' },
   { key: 'nombre_estado_ciclo', label: 'Estado' },
+  { key: 'avance', label: 'Recarga externa' },
   { key: 'estado_sunat', label: 'SUNAT' },
   { key: 'fecha', label: 'Fecha' },
   { key: 'contraparte', label: 'Cliente / Destinatario' },
@@ -563,6 +605,7 @@ function syncFilters() {
     limite: limite.value,
     codigoTipoOrden:
       (active.codigoTipoOrden as CodigoTipoOrdenSalida) || codigoFromQuery || undefined,
+    avanceRecarga: (active.avanceRecarga as AvanceRecargaFiltro) || undefined,
     idEstadoCiclo: active.idEstadoCiclo != null ? Number(active.idEstadoCiclo) : undefined,
     idAlmacen: active.idAlmacen != null ? Number(active.idAlmacen) : undefined,
     idCliente: active.idCliente != null ? Number(active.idCliente) : undefined,
@@ -620,6 +663,8 @@ const exportarListado = () =>
       ['nombre_almacen_destino', 'Almacén destino'],
       ['nombre_almacen_retorno', 'Almacén retorno'],
       ['total_cilindros', 'Cilindros', 'cantidad'],
+      ['total_llegados', 'Cilindros que llegaron', 'cantidad'],
+      ['total_con_comprobante', 'Cilindros con comprobante', 'cantidad'],
       ['total_productos', 'Productos', 'cantidad'],
       ['total_items', 'Ítems', 'cantidad'],
       ['observaciones', 'Observaciones'],

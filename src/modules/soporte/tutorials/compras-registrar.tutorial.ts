@@ -87,7 +87,7 @@ export function createComprasRegistrarTutorial(options: TutorialOptions = {}) {
       popover: {
         title: '8. Recarga externa',
         description:
-          'Solo para facturas de gas de una planta externa. Al activarlo vinculas la factura a una orden de recarga: el gas entra al stock cuando retornan los cilindros, con las cantidades de esta factura.',
+          'Solo para facturas de gas de una planta externa. Al activarlo vinculas la factura a una orden de recarga y marcas qué cilindros cubre y cuáles llegaron. Una orden admite varias facturas; el gas entra al stock cuando llegan los cilindros. Si uno llegó pero no está en el comprobante, sale resaltado para que indiques cuánto gas trae; la siguiente compra toma esa cantidad y no la vuelve a ingresar. Si la guía tiene un reparto activo, termínalo antes de guardar.',
         side: 'top',
         align: 'start',
       },

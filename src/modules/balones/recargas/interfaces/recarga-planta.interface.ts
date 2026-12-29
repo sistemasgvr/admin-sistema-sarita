@@ -1,3 +1,5 @@
+import type { AvanceRecargaFiltro } from '@/modules/documentos-salida/interfaces/documento-salida.interface'
+
 export interface RecargaPlantaDetalle {
   id?: number
   id_recarga_planta?: number
@@ -31,6 +33,17 @@ export interface RecargaPlantaDetalle {
   /** Gas del cilindro: define si la orden admite ficha de lote y protocolo. */
   id_producto_gas_balon?: number | null
   nombre_producto_gas_balon?: string | null
+  /** Ya entró al almacén (lo prueba su movimiento de inventario). */
+  llego?: boolean | null
+  fecha_llegada?: string | null
+  nombre_almacen_llegada?: string | null
+  serie_guia_ingreso?: string | null
+  numero_guia_ingreso?: string | null
+  /** Gas con que llegó sin comprobante (U.M. de su capacidad): ya está en el stock. */
+  cantidad_gas_llegada?: number | null
+  /** Compra vigente que cubre el cilindro. */
+  id_comprobante_compra?: number | null
+  comprobante_compra?: string | null
 }
 
 export interface RecargaPlanta {
@@ -66,9 +79,14 @@ export interface RecargaPlanta {
   nombre_estado?: string | null
   descripcion_estado?: string | null
   total_cilindros?: number | null
+  total_llegados?: number | null
+  total_con_comprobante?: number | null
   total_productos?: number | null
   observacion?: string | null
   detalles?: RecargaPlantaDetalle[]
+  /** Reparto sin terminar: impide registrar la compra. */
+  id_reparto_activo?: number | null
+  estado_reparto_activo?: string | null
   puede_eliminar?: boolean | null
   motivo_bloqueo_eliminar?: string | null
   estado: number
@@ -85,6 +103,7 @@ export interface RecargaPlantaListFilters {
   idEstado?: number
   /** Estados de ciclo del documento separados por coma, p. ej. 'GENERADA,EMITIDA_SUNAT'. */
   codigoEstadoCiclo?: string
+  avanceRecarga?: AvanceRecargaFiltro
   fechaDesde?: string
   fechaHasta?: string
 }

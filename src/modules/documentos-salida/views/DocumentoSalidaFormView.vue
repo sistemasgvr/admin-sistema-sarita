@@ -397,19 +397,6 @@
                 <AppIcon :name="ICONS.check" :size="14" />
                 Generar
               </button>
-              <!--
-                El camino natural: estás viendo la orden que volvió de planta y
-                registras su factura desde acá, con proveedor, almacén y
-                cilindros ya resueltos por el id de la orden.
-              -->
-              <RouterLink
-                v-if="puedeRegistrarCompra"
-                :to="{ name: 'admin-compras-nuevo', query: compraDesdeOrdenQuery }"
-                class="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
-              >
-                <AppIcon :name="ICONS.receipt" :size="14" />
-                Registrar como compra
-              </RouterLink>
               <button
                 v-if="puedeAsociarLote"
                 type="button"
@@ -466,14 +453,6 @@
                 Agregar a reparto
               </button>
               <button
-                v-if="puedeRegistrarRetorno"
-                type="button"
-                class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-xs font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
-                @click="finalizarModalOpen = true"
-              >
-                Registrar retorno
-              </button>
-              <button
                 type="button"
                 class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-xs font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
                 @click="onDescargarPdf"
@@ -513,6 +492,14 @@
           </div>
         </div>
       </div>
+
+      <AvanceRecargaCard
+        v-if="documento.total_cilindros && muestraAvanceRecarga"
+        :documento="documento"
+        :puede-registrar-ingreso="puedeRegistrarRetorno"
+        :puede-registrar-compra="puedeRegistrarCompra"
+        @registrar-ingreso="finalizarModalOpen = true"
+      />
 
       <!-- Dirección de entrega y geolocalización -->
       <div
@@ -914,6 +901,7 @@ import ClienteSelectField from '@/modules/clientes/components/ClienteSelectField
 import LoteProtocoloFormModal from '@/modules/balones/lotes-protocolo/components/LoteProtocoloFormModal.vue'
 import { useDocSalidaAcciones } from '../composables/useDocSalidaAcciones'
 import DatosTrasladoSection from '../components/DatosTrasladoSection.vue'
+import AvanceRecargaCard from '../components/AvanceRecargaCard.vue'
 import FinalizarRecargaModal from '../components/FinalizarRecargaModal.vue'
 import DireccionEntregaModal from '../components/DireccionEntregaModal.vue'
 import ConvertirGreModal from '../components/ConvertirGreModal.vue'
@@ -1262,23 +1250,12 @@ const empresaOptions = computed(() => (empresasQuery.data.value?.data ?? []).map
 const empresaDocumentoLabel = computed(() => empresaOptions.value.find(e => e.value === documento.value?.id_empresa)?.label ?? `Empresa #${documento.value?.id_empresa}`)
 
 
-const puedeRegistrarCompra = computed(
+/** En borrador los cilindros no salieron: no hay avance que mostrar. */
+const muestraAvanceRecarga = computed(
   () =>
-    isRecargaPlanta.value &&
     documento.value?.nombre_estado_ciclo !== 'BORRADOR' &&
-    documento.value?.nombre_estado_ciclo !== 'ANULADA' &&
-    !documento.value?.id_comprobante_compra &&
-    authStore.hasPermission(PermisoBanderas.COMPRAS_CREAR),
+    documento.value?.nombre_estado_ciclo !== 'ANULADA',
 )
-
-const compraDesdeOrdenQuery = computed(() => {
-  const doc = documento.value
-  return {
-    idRecargaPlanta: String(doc?.id ?? ''),
-    ...(doc?.id_proveedor ? { idProveedor: String(doc.id_proveedor) } : {}),
-    ...(doc?.id_almacen ? { idAlmacen: String(doc.id_almacen) } : {}),
-  }
-})
 
 const hitosDelDocumento = computed(() => {
   const doc = documento.value
@@ -1300,19 +1277,6 @@ const hitosDelDocumento = computed(() => {
   } else if (doc.ticket_sunat && doc.nombre_estado_sunat === 'PENDIENTE') {
     hitos.push({ texto: 'Ticket SUNAT pendiente', color: 'warning' })
   }
-  // El hito es el retorno físico (los cilindros entraron), no la fecha: una
-  // orden podía quedar con fecha de llegada y los envases todavía en planta.
-  if (doc.retorno_fisico) {
-    hitos.push({
-      texto: doc.fecha_llegada_almacen
-        ? `Retorno registrado ${doc.fecha_llegada_almacen}`
-        : 'Retorno registrado',
-      color: 'success',
-    })
-  }
-  if (doc.id_comprobante_compra) {
-    hitos.push({ texto: 'Facturada en compras', color: 'neutral' })
-  }
 
   return hitos
 })
@@ -1321,6 +1285,7 @@ const {
   puedeGenerar,
   puedeEditarDatos,
   puedeRegistrarRetorno,
+  puedeRegistrarCompra,
   puedeConvertirGre,
   puedeEmitir,
   puedeConsultarEstadoSunat,

@@ -218,7 +218,7 @@
             <AppSwitch
               v-model="desdeRecargaExterna"
               label="Vincular a una orden de recarga"
-              help="Vincula la factura a una orden de planta. El gas entra al stock con el retorno de los cilindros, con las cantidades de esta factura."
+              help="Vincula la factura a una orden de planta. Una orden puede tener varias facturas: marca los cilindros que cubre esta. El gas entra al stock cuando llegan los cilindros."
               :disabled="saving"
             />
 
@@ -259,74 +259,55 @@
               </div>
 
               <template v-if="idRecargaPlantaNum">
-                <!--
-                  Retorno ya registrado desde el documento de salida: los cilindros
-                  y el gas ya ingresaron. Volver a marcarlo aquí duplicaba el
-                  ingreso; ahora la factura solo se vincula a la orden.
-                -->
-                <div
-                  v-if="ordenYaRetorno"
-                  class="flex items-start gap-2 rounded-lg border border-success-500/30 bg-success-50 px-3 py-2.5 text-xs text-gray-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-gray-300"
-                >
-                  <AppIcon
-                    :name="ICONS.check"
-                    :size="14"
-                    class="mt-0.5 shrink-0 text-success-600 dark:text-success-500"
-                  />
-                  <span>
-                    Retorno registrado el
-                    <strong class="font-semibold">{{ fechaRetornoOrdenLabel }}</strong>: los
-                    cilindros ya están en almacén. Al guardar, esta factura queda vinculada a la
-                    orden y el gas ingresado se ajusta a las cantidades que indiques en el detalle.
-                  </span>
-                </div>
-
-                <div
-                  v-else
-                  class="rounded-xl border border-gray-200 p-4 dark:border-gray-800"
-                >
-                  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex items-start gap-1.5">
-                      <AppCheckbox
-                        v-model="guardarBalonesAlmacen"
-                        label="Registrar retorno de cilindros"
-                        :disabled="saving"
-                      />
-                      <AppHelpTip
-                        text="Márcalo si los cilindros ya llegaron: quedan disponibles en el almacén y el gas ingresa con las cantidades que indiques en el detalle. Si aún están en planta, déjalo apagado: la factura queda vinculada y el retorno se registra después desde el documento de salida."
-                      />
-                    </div>
-                    <div v-if="guardarBalonesAlmacen" class="w-full sm:w-64">
-                      <AppDatePicker
-                        v-model="fechaLlegadaAlmacen"
-                        label="Fecha llegada almacén"
-                        required
-                        :disabled="saving"
-                        :error="errors.fechaLlegadaAlmacen"
-                      />
-                    </div>
-                  </div>
-
-                  <div
-                    v-if="!guardarBalonesAlmacen"
-                    class="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
-                  >
-                    <AppIcon :name="ICONS.alertTriangle" :size="14" class="mt-0.5 shrink-0" />
-                    <span>
-                      Mientras no marques el retorno, el gas de esta orden
-                      <strong class="font-semibold">no entra al stock</strong>. La factura queda
-                      vinculada; el retorno se registra acá o desde el documento de salida cuando
-                      lleguen los cilindros, con las cantidades de esta compra.
-                    </span>
-                  </div>
-                </div>
-
+                <AvisoRepartoActivo
+                  :id-reparto="repartoActivo?.id"
+                  :estado="repartoActivo?.estado"
+                  accion="guardar la compra"
+                />
                 <div>
                   <p class="compra-subtitulo">Cilindros de la orden</p>
-                  <CompraRecargaPlantaDetalle
-                    :recarga="recargaPlantaDetalleQuery.data.value ?? null"
-                    :loading="recargaPlantaDetalleQuery.isFetching.value"
+                  <p
+                    v-if="recargaPlantaDetalleQuery.isLoading.value"
+                    class="py-3 text-sm text-gray-500 dark:text-gray-400"
+                  >
+                    Cargando cilindros de la orden...
+                  </p>
+                  <CompraCilindrosSelector
+                    v-else
+                    v-model:cubiertos="cilindrosCubiertos"
+                    v-model:llegados="cilindrosLlegados"
+                    :detalles="recargaPlantaDetalleQuery.data.value?.detalles ?? []"
+                    con-llegada
+                    :disabled="saving"
                   />
+                  <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    Marca en «Llegó» todos los que recibiste, aunque el comprobante no los detalle:
+                    abajo indicas cuánto gas trae cada uno y entra al stock ahora. En la siguiente
+                    compra solo se asocia su comprobante.
+                  </p>
+                </div>
+
+                <div v-if="cilindrosLlegados.length" class="w-full sm:w-64">
+                  <AppDatePicker
+                    v-model="fechaLlegadaAlmacen"
+                    label="Fecha llegada almacén"
+                    required
+                    :disabled="saving"
+                    :error="errors.fechaLlegadaAlmacen"
+                  />
+                </div>
+
+                <div
+                  v-if="cubiertosEnPlanta > 0"
+                  class="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+                >
+                  <AppIcon :name="ICONS.alertTriangle" :size="14" class="mt-0.5 shrink-0" />
+                  <span>
+                    {{ cubiertosEnPlanta }}
+                    {{ cubiertosEnPlanta === 1 ? 'cilindro de este comprobante sigue' : 'cilindros de este comprobante siguen' }}
+                    en planta: su gas <strong class="font-semibold">no entra al stock</strong> hasta
+                    que registres su ingreso desde la orden.
+                  </span>
                 </div>
               </template>
             </template>
@@ -382,22 +363,27 @@
                 <p class="compra-subtitulo !mb-0">Gas que ingresa según los cilindros</p>
                 <span class="text-[11px] text-gray-500 dark:text-gray-400">
                   {{
-                    ordenYaRetorno
-                      ? 'Lo facturado por cada gas; el stock ya entró con el retorno y se ajusta a estas cantidades.'
-                      : 'Lo que cargó la planta por cada gas; entra al stock con el retorno.'
+                    filasSinComprobante.length
+                      ? 'Resaltados: llegaron, pero no están en este comprobante.'
+                      : cilindrosCubiertos.length
+                        ? 'Lo que cargó la planta en los cilindros marcados; entra al stock conforme llegan.'
+                        : ''
                   }}
                 </span>
               </div>
 
               <div
-                v-if="lineasRecarga.length === 0"
+                v-if="lineasRecarga.length === 0 && filasSinComprobante.length === 0"
                 class="rounded-xl border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400"
               >
                 <template v-if="recargaPlantaDetalleQuery.isFetching.value">
                   Cargando gases de la orden...
                 </template>
+                <template v-else-if="!cilindrosCubiertos.length">
+                  Marca arriba los cilindros que cubre este comprobante.
+                </template>
                 <template v-else>
-                  Los cilindros de la orden no tienen gas asociado o capacidad. Asigna el gas en
+                  Los cilindros marcados no tienen gas asociado o capacidad. Asigna el gas en
                   la ficha del cilindro, o agrega el producto manualmente arriba.
                 </template>
               </div>
@@ -445,6 +431,12 @@
                             {{ lin.cilindrosRecarga ?? 0 }}
                             {{ lin.cilindrosRecarga === 1 ? 'cilindro' : 'cilindros' }}
                           </p>
+                          <p
+                            v-if="lin.yaIngresadoRecarga"
+                            class="mt-1 text-xs text-success-600 dark:text-success-500"
+                          >
+                            {{ textoYaIngresado(lin) }}
+                          </p>
                         </td>
                         <td class="px-3 py-2.5">
                           <div class="flex flex-wrap gap-1">
@@ -465,7 +457,16 @@
                           {{ formatCapacidadRecarga(lin) }}
                         </td>
                         <td class="px-3 py-2.5">
+                          <p
+                            v-if="lin.cantidadBloqueada"
+                            class="flex items-center justify-end gap-1.5 tabular-nums font-medium text-gray-800 dark:text-white/90"
+                            title="Ya ingresó al stock: no se puede cambiar"
+                          >
+                            <AppIcon :name="ICONS.lock" :size="13" class="shrink-0 text-gray-400" />
+                            {{ textoCantidad(Number(lin.cantidad), lin.nombreUnidadMedida) }}
+                          </p>
                           <CantidadUnidadInput
+                            v-else
                             :ref="(el) => setCantidadRef(lin.key, el)"
                             v-model="lin.cantidad"
                             :name="`compra-cantidad-${lin.key}`"
@@ -520,13 +521,70 @@
                         <td class="px-2 py-2.5 text-center">
                           <button
                             type="button"
-                            title="Quitar gas"
+                            :title="
+                              lin.yaIngresadoRecarga
+                                ? 'Ya ingresó al stock: para quitarlo, desmarca su cilindro'
+                                : 'Quitar gas'
+                            "
                             class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-error-50 hover:text-error-500 disabled:opacity-40 dark:hover:bg-error-500/10"
-                            :disabled="saving"
+                            :disabled="saving || Boolean(lin.yaIngresadoRecarga)"
                             @click="quitarLineaNuevaPorKey(lin.key)"
                           >
                             <AppIcon :name="ICONS.trash" :size="15" />
                           </button>
+                        </td>
+                      </tr>
+                      <!-- Llegaron sin estar en el comprobante: entran al stock, sin precio ni total. -->
+                      <tr
+                        v-for="fila in filasSinComprobante"
+                        :key="`sin-comprobante-${fila.idBalon}`"
+                        class="border-t border-amber-200 bg-amber-50 align-top dark:border-amber-500/30 dark:bg-amber-500/10"
+                      >
+                        <td class="px-3 py-2.5">
+                          <p class="font-medium text-gray-800 dark:text-white/90">{{ fila.gas }}</p>
+                          <p class="mt-0.5 text-xs text-gray-600 dark:text-gray-300">
+                            Cilindro {{ fila.codigo }}
+                          </p>
+                        </td>
+                        <td class="px-3 py-2.5">
+                          <AppBadge v-if="fila.tipo" size="sm" variant="light" color="neutral">
+                            {{ fila.tipo }}
+                          </AppBadge>
+                        </td>
+                        <td class="px-3 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300">
+                          {{ textoCantidad(fila.capacidad, fila.unidad) }}
+                        </td>
+                        <td class="px-3 py-2.5">
+                          <CantidadUnidadInput
+                            v-if="fila.editable"
+                            :ref="(el) => setCantidadRef(`sin-comprobante-${fila.idBalon}`, el)"
+                            :model-value="cantidadSinComprobante(fila)"
+                            :name="`compra-gas-cilindro-${fila.idBalon}`"
+                            :nombre-unidad="fila.unidad"
+                            es-gas
+                            :disabled="saving"
+                            :error="errorGasCilindro(cantidadSinComprobante(fila), fila.capacidad)"
+                            @update:model-value="(v) => (gasPorCilindro[fila.idBalon] = v)"
+                          />
+                          <p v-else class="text-right text-xs text-gray-600 dark:text-gray-300">
+                            <template v-if="fila.yaIngreso">
+                              Ya ingresó
+                              <span v-if="fila.anotado != null" class="tabular-nums">
+                                {{ textoCantidad(fila.anotado, fila.unidad) }}
+                              </span>
+                            </template>
+                            <template v-else>
+                              Sin gas o capacidad en su ficha: no entra gas al stock
+                            </template>
+                          </p>
+                        </td>
+                        <td colspan="3" class="px-3 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+                          <p class="font-semibold">No está en este comprobante</p>
+                          <p v-if="fila.editable" class="mt-0.5">
+                            Su gas entra ahora. La siguiente compra tomará esta cantidad sin volver a
+                            ingresarla.
+                          </p>
+                          <p v-else class="mt-0.5">Falta comprobante.</p>
                         </td>
                       </tr>
                     </tbody>
@@ -863,7 +921,8 @@
 
           <RecargaPlantaBalonesCard
             :id-recarga-planta="cabecera?.id_recarga_planta ?? null"
-            :numero="cabecera?.numero_recarga_planta"
+            :id-compra="props.compraId ?? null"
+            :editable="cabecera?.estado === 1"
           />
 
           <DetailSectionCard
@@ -946,7 +1005,7 @@
                         {{ det.almacen ?? '—' }}
                       </td>
                       <td class="px-3 py-2.5">
-                        <template v-if="puedeModificar && lineasDraft[det.id]">
+                        <template v-if="puedeModificar && lineasDraft[det.id] && !det.cantidad_bloqueada">
                           <CantidadUnidadInput
                             :ref="(el) => setCantidadRef(`edit-${det.id}`, el)"
                             v-model="lineasDraft[det.id].cantidad"
@@ -956,6 +1015,14 @@
                             :disabled="saving || lineaGuardando === det.id"
                           />
                         </template>
+                        <p
+                          v-else-if="det.cantidad_bloqueada"
+                          class="flex items-center justify-end gap-1.5 tabular-nums font-medium text-gray-800 dark:text-white/90"
+                          title="Ya ingresó al stock: no se puede cambiar"
+                        >
+                          <AppIcon :name="ICONS.lock" :size="13" class="shrink-0 text-gray-400" />
+                          {{ textoCantidad(Number(det.cantidad)) }}
+                        </p>
                         <span v-else class="tabular-nums">{{ det.cantidad }}</span>
                       </td>
                       <td class="px-3 py-2.5">
@@ -1026,9 +1093,18 @@
                           </button>
                           <button
                             type="button"
-                            title="Quitar"
+                            :title="
+                              det.gas_ya_ingresado
+                                ? 'Ya ingresó al stock: usa «Corregir cilindros»'
+                                : 'Quitar'
+                            "
                             class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-error-50 hover:text-error-500 disabled:opacity-40 dark:hover:bg-error-500/10"
-                            :disabled="saving || lineaEliminando === det.id || lineaGuardando === det.id"
+                            :disabled="
+                              saving ||
+                              lineaEliminando === det.id ||
+                              lineaGuardando === det.id ||
+                              Boolean(det.gas_ya_ingresado)
+                            "
                             @click="eliminarLinea(det.id)"
                           >
                             <AppIcon :name="ICONS.trash" :size="15" />
@@ -1185,7 +1261,19 @@ import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/yup'
 import * as yup from 'yup'
 import { useCompraQuery } from '@/modules/compras/composables/useComprasQuery'
+import AvisoRepartoActivo from '@/modules/documentos-salida/components/AvisoRepartoActivo.vue'
 import { debeLimpiarRecargaPorProveedor } from '@/modules/compras/utils/proveedorRecarga'
+import {
+  RECARGA_LINEA_PREFIX,
+  cantidadAlCambiarSeleccion,
+  errorCantidadRecarga,
+  errorGasCilindro,
+  gasSinComprobante,
+  type FilaGasSinComprobante,
+  lineasGasRecarga,
+  seleccionInicial,
+  textoCantidad,
+} from '@/modules/compras/utils/lineasGasRecarga'
 import {
   PORCENTAJE_IGV_DEFAULT,
   etiquetaIgv,
@@ -1210,7 +1298,7 @@ import CompraPagoResumen from '@/modules/compras/components/CompraPagoResumen.vu
 import MedioPagoCuentaField from '@/modules/finanzas/components/MedioPagoCuentaField.vue'
 import { useMediosPagoQuery } from '@/modules/finanzas/composables/useMediosPagoQuery'
 import CompraProductoField from '@/modules/compras/components/CompraProductoField.vue'
-import CompraRecargaPlantaDetalle from '@/modules/compras/components/CompraRecargaPlantaDetalle.vue'
+import CompraCilindrosSelector from '@/modules/compras/components/CompraCilindrosSelector.vue'
 import RecargaPlantaBalonesCard from '@/modules/compras/components/ResumenRecarga.vue'
 import ClienteFormModal from '@/modules/clientes/components/ClienteFormModal.vue'
 import ListaOpcionFormModal from '@/modules/catalogos/components/ListaOpcionFormModal.vue'
@@ -1254,9 +1342,7 @@ import DetailSectionCard from '@/shared/components/detail/DetailSectionCard.vue'
 import FormCardsLayout from '@/shared/components/detail/FormCardsLayout.vue'
 import {
   AppBadge,
-  AppCheckbox,
   AppDatePicker,
-  AppHelpTip,
   AppModal,
   AppInput,
   AppSelect,
@@ -1827,48 +1913,37 @@ const RECARGA_PLANTA_FILTROS_BASE: RecargaPlantaListFilters = {
   pagina: 1,
   limite: 50,
   codigoEstadoCiclo: 'GENERADA,EMITIDA_SUNAT',
+  // Una orden admite varias compras: sirve mientras le quede un cilindro sin comprobante.
+  avanceRecarga: 'FALTA_COMPROBANTE',
 }
 const recargaPlantaFilters = ref<RecargaPlantaListFilters>({ ...RECARGA_PLANTA_FILTROS_BASE })
 const recargaPlantaQuery = useRecargasPlantaQuery(recargaPlantaFilters)
 
 function opcionDeRecarga(rp: RecargaPlanta) {
   const numero = rp.numero || `RP-${rp.id}`
-  const yaRetorno = Boolean(rp.retorno_fisico) || rp.nombre_estado === 'RETORNADO'
   const partes = [numero, formatListDate(rp.fecha_salida)]
-  // total_items mezclaba cilindros y líneas de gas; el listado ya los separa.
   if (rp.total_cilindros != null) {
     partes.push(`${rp.total_cilindros} cilindro${rp.total_cilindros === 1 ? '' : 's'}`)
+    partes.push(`llegaron ${rp.total_llegados ?? 0}`)
+    partes.push(`con comprobante ${rp.total_con_comprobante ?? 0}`)
   }
-  if (rp.total_productos != null) {
-    partes.push(`${rp.total_productos} producto${rp.total_productos === 1 ? '' : 's'}`)
-  }
-  return {
-    value: rp.id,
-    label: partes.join(' · '),
-    // El badge avisa que el retorno ya está hecho; la orden sigue siendo
-    // elegible porque lo que falta es justamente vincular su factura.
-    badges: yaRetorno ? [{ label: 'Retorno registrado', color: 'success' as const }] : undefined,
-  }
+  return { value: rp.id, label: partes.join(' · ') }
 }
 
 const recargaPlantaOptionsListado = computed(() =>
-  (recargaPlantaQuery.data.value?.data ?? [])
-    // Lo que descarta una orden es estar ya facturada, no haber retornado: el
-    // retorno puede haberse marcado antes de que llegue la factura del proveedor.
-    // El estado lo filtra la API; el guard local cubre datos en caché.
-    .filter(
-      (rp) =>
-        !rp.id_comprobante_compra &&
-        rp.nombre_estado !== 'BORRADOR' &&
-        rp.nombre_estado !== 'ANULADA',
-    )
-    .map(opcionDeRecarga),
+  (recargaPlantaQuery.data.value?.data ?? []).map(opcionDeRecarga),
 )
 
 const idRecargaPlantaNum = computed(() =>
   idRecargaPlanta.value !== '' && idRecargaPlanta.value != null ? Number(idRecargaPlanta.value) : null,
 )
 const recargaPlantaDetalleQuery = useRecargaPlantaQuery(idRecargaPlantaNum)
+
+const repartoActivo = computed(() => {
+  const orden = recargaPlantaDetalleQuery.data.value
+  if (!orden?.id_reparto_activo || orden.id !== idRecargaPlantaNum.value) return null
+  return { id: orden.id_reparto_activo, estado: orden.estado_reparto_activo }
+})
 
 /**
  * Al llegar por deep-link (o al corregir una compra anulada) la orden elegida
@@ -1907,13 +1982,38 @@ const helpDetalleProductos = computed(() => {
   if (!(desdeRecargaExterna.value && idRecargaPlantaNum.value)) {
     return 'Opcional: puedes registrar la compra sin líneas y agregarlas después. Al seleccionar un producto se agrega una fila editable. La cantidad se valida según la U.M. (UNID = solo enteros).'
   }
-  // Con el retorno ya hecho el gas está en almacén: estas cantidades no vuelven
-  // a ingresarlo, solo ajustan lo ingresado a lo que el proveedor facturó.
-  if (ordenYaRetorno.value) {
-    return 'El retorno ya se registró: el gas está en el almacén. Estas cantidades son el costo facturado y ajustan lo que ingresó; no vuelven a sumar stock. Puedes agregar extras abajo.'
-  }
-  return 'Gases de la orden: indica cuánto ingresó de cada uno (tope: la capacidad de los cilindros) y su precio. El stock entra al registrar el retorno, con estas cantidades. Puedes agregar extras abajo.'
+  return 'Gases de los cilindros marcados: indica cuánto cargó la planta de cada uno (tope: su capacidad) y su precio. El stock entra solo por los cilindros que ya llegaron. Puedes agregar extras abajo.'
 })
+
+/** Cilindros que cubre el comprobante y cilindros que llegaron ahora: son independientes. */
+const cilindrosCubiertos = ref<number[]>([])
+const cilindrosLlegados = ref<number[]>([])
+
+/** Llegaron y no están en este comprobante: cada uno pide cuánto gas trae (arranca en su capacidad). */
+const filasSinComprobante = computed(() =>
+  desdeRecargaExterna.value && recargaPlantaDetalleQuery.data.value?.id === idRecargaPlantaNum.value
+    ? gasSinComprobante(
+        recargaPlantaDetalleQuery.data.value?.detalles ?? [],
+        cilindrosCubiertos.value,
+        cilindrosLlegados.value,
+      )
+    : [],
+)
+const gasPorCilindro = reactive<Record<number, number>>({})
+
+function cantidadSinComprobante(fila: FilaGasSinComprobante) {
+  return gasPorCilindro[fila.idBalon] ?? fila.capacidad
+}
+
+const cubiertosEnPlanta = computed(
+  () =>
+    (recargaPlantaDetalleQuery.data.value?.detalles ?? []).filter(
+      (d) =>
+        cilindrosCubiertos.value.includes(d.id_balon) &&
+        !d.llego &&
+        !cilindrosLlegados.value.includes(d.id_balon),
+    ).length,
+)
 
 const suppressRecargaPlantaReset = ref(false)
 
@@ -1933,7 +2033,20 @@ function resetRetornoFields() {
   fechaLlegadaAlmacen.value = ''
   serieGuiaIngreso.value = ''
   numeroGuiaIngreso.value = ''
+  cilindrosCubiertos.value = []
+  cilindrosLlegados.value = []
+  for (const id of Object.keys(gasPorCilindro)) delete gasPorCilindro[Number(id)]
 }
+
+// Hay ingreso que registrar cuando se marca al menos un cilindro como llegado.
+watch(cilindrosLlegados, (ids) => {
+  guardarBalonesAlmacen.value = ids.length > 0
+})
+
+watch(cilindrosCubiertos, () => {
+  const data = recargaPlantaDetalleQuery.data.value
+  if (data?.id === idRecargaPlantaNum.value) sincronizarLineasGas(data?.detalles ?? [])
+})
 
 watch(idProveedor, (id, anterior) => {
   const idNum = id !== '' && id != null ? Number(id) : undefined
@@ -2021,7 +2134,6 @@ watch(guardarBalonesAlmacen, (on) => {
   }
 })
 
-const RECARGA_LINEA_PREFIX = 'recarga-planta-'
 const recargaPlantaLineasSyncedFor = ref<number | null>(null)
 const recargaRetornoPrefillFor = ref<number | null>(null)
 
@@ -2032,39 +2144,16 @@ function esLineaRecargaPlanta(key: string) {
 const lineasRecarga = computed(() => lineas.filter((lin) => esLineaRecargaPlanta(lin.key)))
 const lineasManuales = computed(() => lineas.filter((lin) => !esLineaRecargaPlanta(lin.key)))
 
-/**
- * La orden ya retornó desde el documento de salida: el gas y los cilindros ya
- * ingresaron. Lo prueba la entrada de inventario (`retorno_fisico`), no la
- * fecha de llegada: con "finalizar sin guardar en almacén" la orden quedaba con
- * fecha y los cilindros seguían en planta, y la compra se saltaba el retorno.
- */
-const ordenYaRetorno = computed(() =>
-  Boolean(recargaPlantaDetalleQuery.data.value?.retorno_fisico),
-)
-const fechaRetornoOrdenLabel = computed(
-  () => formatListDate(recargaPlantaDetalleQuery.data.value?.fecha_llegada_almacen) || '—',
-)
-
 function formatCapacidadRecarga(lin: CompraLineaForm) {
-  const cap = Number(lin.capacidadRecarga ?? 0)
-  if (!(cap > 0)) return '—'
-  const um = lin.nombreUnidadMedida?.trim()
-  const texto = cap.toLocaleString('es-PE', { maximumFractionDigits: 2 })
-  return um ? `${texto} ${um}` : texto
+  return textoCantidad(Number(lin.capacidadRecarga ?? 0), lin.nombreUnidadMedida)
 }
 
-/**
- * Lo que ingresa por gas lo pone el cajero, pero la planta no puede cargar más
- * de lo que cabe en los cilindros que salieron: la capacidad total es el tope.
- */
-function errorCantidadRecarga(lin: CompraLineaForm): string | undefined {
-  const cantidad = Number(lin.cantidad)
-  if (!(cantidad > 0)) return 'Indica cuánto ingresa'
-  const cap = Number(lin.capacidadRecarga ?? 0)
-  if (cap > 0 && cantidad > cap) {
-    return `Máximo ${cap.toLocaleString('es-PE', { maximumFractionDigits: 2 })} (capacidad de los cilindros)`
-  }
-  return undefined
+/** Gas que entró cuando el cilindro llegó sin comprobante: esta compra solo lo asocia. */
+function textoYaIngresado(lin: CompraLineaForm) {
+  const cantidad = textoCantidad(Number(lin.yaIngresadoRecarga ?? 0), lin.nombreUnidadMedida)
+  return lin.cantidadBloqueada
+    ? `Ya ingresó ${cantidad}: solo se asocia el comprobante`
+    : `${cantidad} ya ingresó al stock y no se repite`
 }
 
 function validarCantidadesRecarga(): boolean {
@@ -2072,6 +2161,13 @@ function validarCantidadesRecarga(): boolean {
     const error = errorCantidadRecarga(lin)
     if (error) {
       toastWarning(`${lin.productoLabel}: ${error.toLowerCase()}`)
+      return false
+    }
+  }
+  for (const fila of filasSinComprobante.value) {
+    const error = fila.editable && errorGasCilindro(cantidadSinComprobante(fila), fila.capacidad)
+    if (error) {
+      toastWarning(`Cilindro ${fila.codigo}: ${error.toLowerCase()}`)
       return false
     }
   }
@@ -2105,72 +2201,40 @@ function quitarLineasDeRecargaPlanta() {
   }
 }
 
-function agregarLineasDesdeRecargaPlanta(detalles: RecargaPlantaDetalle[]) {
-  quitarLineasDeRecargaPlanta()
+/**
+ * Rehace las líneas de gas con los cilindros marcados, sin perder el precio ni
+ * la corrección de cantidad que el usuario ya escribió en cada gas.
+ */
+function sincronizarLineasGas(detalles: RecargaPlantaDetalle[]) {
+  const nuevas = lineasGasRecarga(detalles, cilindrosCubiertos.value)
 
-  // Una fila por gas (como DocSalida "Productos según los balones"): la
-  // capacidad total de los cilindros es la referencia y el tope; la cantidad
-  // que ingresa arranca igual a ella y el cajero la ajusta a lo que la planta
-  // cargó. Es esa cantidad la que entra al stock al registrar el retorno.
-  const grupos = new Map<number, CompraLineaForm>()
-  for (const balon of detalles) {
-    const idGas = balon.id_producto_gas_balon ?? balon.id_producto
-    if (idGas == null) continue
+  for (const actual of [...lineasRecarga.value]) {
+    if (nuevas.some((n) => n.key === actual.key)) continue
+    delete precioNuevoInputs[actual.key]
+    delete modoPrecioLinea[actual.key]
+    lineas.splice(lineas.indexOf(actual), 1)
+  }
 
-    const capacidad =
-      Number(balon.capacidad_balon ?? balon.capacidad) || 0
-    if (capacidad <= 0) continue
-
-    const nombreGas =
-      balon.nombre_producto_gas_balon?.trim() ||
-      balon.nombre_producto?.trim() ||
-      `Gas ${idGas}`
-    const nombreTipo = balon.nombre_tipo_balon?.trim() || 'Sin tipo'
-
-    const existente = grupos.get(idGas)
-    if (existente) {
-      existente.cantidad += capacidad
-      existente.capacidadRecarga = (existente.capacidadRecarga ?? 0) + capacidad
-      existente.cilindrosRecarga = (existente.cilindrosRecarga ?? 0) + 1
-      const tipos = existente.tiposRecarga ?? []
-      const tipo = tipos.find((t) => t.nombre === nombreTipo)
-      if (tipo) tipo.cantidad += 1
-      else tipos.push({ nombre: nombreTipo, cantidad: 1 })
-      existente.tiposRecarga = tipos
+  for (const nueva of nuevas) {
+    const actual = lineas.find((lin) => lin.key === nueva.key)
+    if (!actual) {
+      precioNuevoInputs[nueva.key] = ''
+      lineas.push(nueva)
       continue
     }
-
-    grupos.set(idGas, {
-      key: `${RECARGA_LINEA_PREFIX}${idGas}`,
-      idProducto: idGas,
-      productoLabel: balon.codigo_producto
-        ? `${balon.codigo_producto} - ${nombreGas}`
-        : nombreGas,
-      cantidad: capacidad,
-      precioUnitario: 0,
-      // La cantidad es una suma de capacidades: su U.M. es la de la capacidad
-      // del tipo de balón. La línea del cilindro en la orden no trae unidad, y
-      // sin id la API no puede convertir a la unidad del producto.
-      idUnidadMedida: balon.id_unidad_capacidad_balon ?? balon.id_unidad_medida ?? null,
-      nombreUnidadMedida:
-        balon.unidad_capacidad_balon ?? balon.nombre_unidad_medida ?? null,
-      esGas: true,
-      afectaStock: false,
-      capacidadRecarga: capacidad,
-      cilindrosRecarga: 1,
-      tiposRecarga: [{ nombre: nombreTipo, cantidad: 1 }],
-    })
-  }
-
-  for (const linea of grupos.values()) {
-    precioNuevoInputs[linea.key] = ''
-  }
-
-  lineas.push(...grupos.values())
-  if (grupos.size > 0) {
-    toastSuccess(
-      `${grupos.size} gas${grupos.size === 1 ? '' : 'es'} de la orden cargado${grupos.size === 1 ? '' : 's'}. Indica cuánto ingresó de cada uno y su precio.`,
+    const cantidad = cantidadAlCambiarSeleccion(
+      Number(actual.cantidad),
+      {
+        sugerida: Number(actual.sugeridaRecarga ?? 0),
+        tope: Number(actual.topeRecarga ?? 0),
+      },
+      {
+        sugerida: nueva.sugeridaRecarga,
+        tope: nueva.topeRecarga,
+        bloqueada: nueva.cantidadBloqueada,
+      },
     )
+    Object.assign(actual, nueva, { cantidad, precioUnitario: actual.precioUnitario })
   }
 }
 
@@ -2227,8 +2291,10 @@ function aplicarLineasReferenciaPendientes() {
       agregarLineaManualDesdeReferencia(l)
       continue
     }
-    const tope = Number(gasOrden.capacidadRecarga ?? 0)
-    gasOrden.cantidad = tope > 0 ? Math.min(l.cantidad, tope) : l.cantidad
+    if (!gasOrden.cantidadBloqueada) {
+      const tope = Number(gasOrden.topeRecarga ?? 0)
+      gasOrden.cantidad = tope > 0 ? Math.min(l.cantidad, tope) : l.cantidad
+    }
     gasOrden.precioUnitario = l.precioUnitario
     precioNuevoInputs[gasOrden.key] =
       l.precioUnitario > 0 ? montoPrecioAString(l.precioUnitario) : ''
@@ -2256,22 +2322,22 @@ function sincronizarDesdeRecarga(id: number | null, data: RecargaPlanta | null |
   if (recargaRetornoPrefillFor.value !== id) {
     recargaRetornoPrefillFor.value = id
     void prefillProveedorAlmacenDesdeRecarga(data)
-    serieGuiaIngreso.value = data.serie_guia_ingreso ?? ''
-    numeroGuiaIngreso.value = data.numero_guia_ingreso ?? ''
-    // Retorno ya hecho desde el documento: no se vuelve a marcar aquí (antes
-    // se auto-marcaba y la compra repetía el ingreso de los cilindros). Manda
-    // la entrada de inventario: una orden con solo fecha de llegada todavía
-    // tiene los cilindros en planta y su retorno se registra desde aquí.
-    if (data.retorno_fisico) {
-      guardarBalonesAlmacen.value = false
-      fechaLlegadaAlmacen.value = ''
-    }
+    // Cada ingreso trae su propia guía del proveedor: no se arrastra la anterior.
+    resetRetornoFields()
   }
 
   if (recargaPlantaLineasSyncedFor.value === id) return
 
   recargaPlantaLineasSyncedFor.value = id
-  agregarLineasDesdeRecargaPlanta(data.detalles ?? [])
+  const detalles = data.detalles ?? []
+  let marcados = seleccionInicial(detalles)
+  // Al corregir una compra anulada sus cilindros quedaron libres; si ninguno
+  // llegó todavía, se proponen todos los que no tienen comprobante.
+  if (!marcados.length && referenciaLineasPendientes.value) {
+    marcados = detalles.filter((d) => d.id_comprobante_compra == null).map((d) => d.id_balon)
+  }
+  cilindrosCubiertos.value = marcados
+  sincronizarLineasGas(detalles)
   aplicarLineasReferenciaPendientes()
 }
 
@@ -3005,6 +3071,18 @@ const onSubmit = handleSubmit(async (values) => {
   // Una compra suelta puede guardarse solo con cabecera y recibir sus líneas
   // después, pero la de una orden de planta no: sin líneas de gas el retorno se
   // registra con cantidad cero y la factura queda sin costo que repartir.
+  // El reparto pudo terminarse en otra pestaña: se consulta de nuevo antes de rechazar.
+  if (desdeRecargaExterna.value && repartoActivo.value) {
+    await recargaPlantaDetalleQuery.refetch()
+    if (repartoActivo.value) {
+      toastWarning(`Termina el reparto #${repartoActivo.value.id} de la guía para poder guardar la compra`)
+      return
+    }
+  }
+  if (desdeRecargaExterna.value && idRecargaPlantaNum.value && !cilindrosCubiertos.value.length) {
+    toastWarning('Marca al menos un cilindro que cubra este comprobante')
+    return
+  }
   if (desdeRecargaExterna.value && idRecargaPlantaNum.value && lineas.length === 0) {
     toastWarning('Agrega al menos una línea: es el gas (y el costo) que aporta esta factura')
     return
@@ -3076,6 +3154,13 @@ const onSubmit = handleSubmit(async (values) => {
     idProveedor: toOptionalNumber(values.idProveedor),
     idRecargaPlanta: toOptionalNumber(values.idRecargaPlanta),
     guardarBalonesAlmacen: registrarRetorno || undefined,
+    balonesCubiertos: conRecarga ? cilindrosCubiertos.value : undefined,
+    balonesLlegados: registrarRetorno ? cilindrosLlegados.value : undefined,
+    gasLlegados: registrarRetorno
+      ? filasSinComprobante.value
+          .filter((fila) => fila.editable)
+          .map((fila) => ({ idBalon: fila.idBalon, cantidad: cantidadSinComprobante(fila) }))
+      : undefined,
     fechaLlegadaAlmacen: registrarRetorno
       ? String(values.fechaLlegadaAlmacen || '').trim() || undefined
       : undefined,

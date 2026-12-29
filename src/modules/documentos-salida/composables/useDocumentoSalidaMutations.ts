@@ -254,9 +254,9 @@ export function useFinalizarRecargaMutation() {
       // El retorno cierra la orden contra su factura: la compra vinculada pasa
       // a mostrar el gas ya ingresado.
       queryClient.invalidateQueries({ queryKey: comprasQueryKeys.all })
-      toastSuccess('Retorno de recarga registrado')
+      toastSuccess('Ingreso de cilindros registrado')
     },
-    onError: (error) => toastApiError(error, 'No se pudo registrar el retorno'),
+    onError: (error) => toastApiError(error, 'No se pudo registrar el ingreso'),
   })
 }
 

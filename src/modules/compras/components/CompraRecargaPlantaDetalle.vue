@@ -60,6 +60,9 @@
               <th class="px-3 py-2 text-right font-medium text-gray-600 dark:text-gray-300">
                 Capacidad
               </th>
+              <th class="px-3 py-2 text-left font-medium text-gray-600 dark:text-gray-300">
+                Ingreso
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -86,13 +89,22 @@
               <td class="px-3 py-2 text-right tabular-nums text-gray-800 dark:text-white/90">
                 {{ formatCapacidad(balon) }}
               </td>
+              <td class="px-3 py-2">
+                <AppBadge size="sm" :color="situacionCilindro(balon).colorIngreso">
+                  {{ situacionCilindro(balon).ingreso }}
+                </AppBadge>
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
     </div>
 
-    <p v-if="showHint" class="text-xs text-gray-500 dark:text-gray-400">
+    <p v-if="!balones.length" class="text-sm text-gray-500 dark:text-gray-400">
+      Esta compra no cubre ningún cilindro de la orden.
+    </p>
+
+    <p v-else-if="showHint" class="text-xs text-gray-500 dark:text-gray-400">
       {{ hint }}
     </p>
   </div>
@@ -104,6 +116,7 @@ import type {
   RecargaPlanta,
   RecargaPlantaDetalle,
 } from '@/modules/balones/recargas/interfaces/recarga-planta.interface'
+import { situacionCilindro } from '@/modules/balones/recargas/utils/avanceRecarga'
 import { AppBadge } from '@/shared/components'
 import { formatListDate } from '@/shared/utils/date'
 
@@ -148,18 +161,19 @@ const estadoColor = computed(() => {
   if (e === 'ANULADA') return 'error'
   if (e === 'CERRADO') return 'success'
   if (e === 'RETORNADO') return 'primary'
-  if (e === 'ENVIADO') return 'warning'
+  if (e === 'ENVIADO' || e === 'PARCIAL') return 'warning'
   return 'neutral'
 })
 
-// CERRADO es el estado derivado "tiene compra vinculada": no cierra nada (la
-// compra se puede anular y la orden vuelve a quedar facturable), así que se
-// muestra como lo que es.
+// CERRADO es el estado derivado "todos sus cilindros tienen compra": no cierra
+// nada (la compra se puede anular y la orden vuelve a quedar facturable), así
+// que se muestra como lo que es.
 const etiquetaEstado = computed(() => {
   const e = props.recarga?.nombre_estado ?? ''
   const map: Record<string, string> = {
     BORRADOR: 'Borrador',
     ENVIADO: 'En planta',
+    PARCIAL: 'Retorno parcial',
     RETORNADO: 'Retornada',
     CERRADO: 'Facturada',
     ANULADA: 'Anulada',

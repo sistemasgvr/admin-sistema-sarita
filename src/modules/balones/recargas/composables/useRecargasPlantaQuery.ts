@@ -18,21 +18,22 @@ import type {
 } from '@/modules/balones/recargas/interfaces/recarga-planta.interface'
 
 function estadoRecargaDe(d: {
-  id_comprobante_compra?: number | null
-  fecha_llegada_almacen?: string | null
-  retorno_fisico?: boolean
   nombre_estado_ciclo?: string
+  total_cilindros?: number | null
+  total_llegados?: number | null
+  total_con_comprobante?: number | null
 }) {
   // El ciclo del documento manda: una orden anulada no está "enviada" aunque
   // conserve fecha de llegada o compra de cuando estaba vigente.
   if (d.nombre_estado_ciclo === 'ANULADA') return 'ANULADA'
   if (d.nombre_estado_ciclo === 'BORRADOR') return 'BORRADOR'
-  if (d.id_comprobante_compra) return 'CERRADO'
-  // Retornada = los envases entraron al almacén, no que haya fecha. El fallback
-  // a la fecha cubre respuestas de una API anterior a retorno_fisico; desde
-  // 20260910_retorno_fisico_fecha_ph la fecha solo existe con entrada física.
-  if (d.retorno_fisico ?? Boolean(d.fecha_llegada_almacen)) return 'RETORNADO'
-  return 'ENVIADO'
+  // Una guía puede volver y facturarse por partes: solo está cerrada o
+  // retornada cuando lo están todos sus cilindros.
+  const total = d.total_cilindros ?? 0
+  const llegados = d.total_llegados ?? 0
+  if (total > 0 && (d.total_con_comprobante ?? 0) >= total) return 'CERRADO'
+  if (total > 0 && llegados >= total) return 'RETORNADO'
+  return llegados > 0 ? 'PARCIAL' : 'ENVIADO'
 }
 
 function mapDetalle(d: DocumentoSalida['detalle'][number]): RecargaPlantaDetalle {
@@ -73,6 +74,14 @@ function mapDetalle(d: DocumentoSalida['detalle'][number]): RecargaPlantaDetalle
     numero_serie_balon: d.numero_serie_balon ?? null,
     id_producto_gas_balon: d.id_producto_gas_balon ?? null,
     nombre_producto_gas_balon: d.nombre_producto_gas_balon ?? null,
+    llego: d.llego ?? false,
+    fecha_llegada: d.fecha_llegada ?? null,
+    nombre_almacen_llegada: d.nombre_almacen_llegada ?? null,
+    serie_guia_ingreso: d.serie_guia_ingreso ?? null,
+    numero_guia_ingreso: d.numero_guia_ingreso ?? null,
+    cantidad_gas_llegada: d.cantidad_gas_llegada != null ? Number(d.cantidad_gas_llegada) : null,
+    id_comprobante_compra: d.id_comprobante_compra ?? null,
+    comprobante_compra: d.comprobante_compra ?? null,
   }
 }
 
@@ -105,9 +114,13 @@ function mapCompleto(d: DocumentoSalida): RecargaPlanta {
     nombre_estado: estadoRecargaDe(d),
     descripcion_estado: null,
     total_cilindros: d.detalle.filter((x) => x.id_balon).length,
+    total_llegados: d.total_llegados ?? null,
+    total_con_comprobante: d.total_con_comprobante ?? null,
     total_productos: d.detalle.filter((x) => !x.id_balon).length,
     observacion: d.observaciones,
     detalles: d.detalle.filter((x) => x.id_balon).map(mapDetalle),
+    id_reparto_activo: d.id_reparto_activo ?? null,
+    estado_reparto_activo: d.estado_reparto_activo ?? null,
     puede_eliminar: d.nombre_estado_ciclo === 'BORRADOR',
     motivo_bloqueo_eliminar:
       d.nombre_estado_ciclo !== 'BORRADOR' ? 'El documento ya fue generado' : null,
@@ -150,6 +163,8 @@ function mapListItem(d: DocumentoSalidaListItem): RecargaPlanta {
     descripcion_estado: null,
     // total_items mezcla cilindros y líneas de gas; el listado ya los separa.
     total_cilindros: d.total_cilindros ?? null,
+    total_llegados: d.total_llegados ?? null,
+    total_con_comprobante: d.total_con_comprobante ?? null,
     total_productos: d.total_productos ?? null,
     observacion: d.observaciones,
     detalles: undefined,
@@ -178,6 +193,7 @@ export function useRecargasPlantaQuery(filters: Ref<RecargaPlantaListFilters>) {
         idAlmacen: filters.value.idAlmacen,
         idProveedor: filters.value.idProveedor,
         codigoEstadoCiclo: filters.value.codigoEstadoCiclo,
+        avanceRecarga: filters.value.avanceRecarga,
         fechaDesde: filters.value.fechaDesde,
         fechaHasta: filters.value.fechaHasta,
         codigoTipoOrden: 'RECARGA_PLANTA_EXTERNA',

@@ -48,7 +48,31 @@ export interface DocumentoSalidaDetalle {
    * bal_prestamo_detalle), `PROPIO` = línea registrada en el documento.
    */
   origen_detalle: 'VENTA' | 'PRESTAMO' | 'PROPIO'
+  /** Recarga en planta externa: situación del cilindro. */
+  llego?: boolean | null
+  fecha_llegada?: string | null
+  id_almacen_llegada?: number | null
+  nombre_almacen_llegada?: string | null
+  serie_guia_ingreso?: string | null
+  numero_guia_ingreso?: string | null
+  /** Gas con que llegó sin comprobante (U.M. de su capacidad): ya está en el stock. */
+  cantidad_gas_llegada?: number | null
+  id_comprobante_compra?: number | null
+  comprobante_compra?: string | null
 }
+
+/** Compra vigente vinculada a una recarga en planta externa. */
+export interface DocumentoSalidaCompra {
+  id: number
+  serie: string | null
+  numero: string | null
+  fecha: string
+  total_importe: number
+  total_cilindros: number
+}
+
+/** Situación de una recarga en planta externa, para filtrar el listado. */
+export type AvanceRecargaFiltro = 'FALTAN_CILINDROS' | 'FALTA_COMPROBANTE' | 'COMPLETA'
 
 export interface DocumentoSalidaReferencia {
   id: number
@@ -63,6 +87,9 @@ export interface DocumentoSalidaReferencia {
 
 export interface DocumentoSalida {
   id_actividad_reparto?: number | null
+  /** Reparto sin terminar: una guía de recarga no admite compras ni ingresos mientras lo tenga. */
+  id_reparto_activo?: number | null
+  estado_reparto_activo?: string | null
   id_empresa?: number | null;
   id: number
   numero: string
@@ -193,6 +220,11 @@ export interface DocumentoSalida {
   detalle_desde_venta: boolean
   venta_anulada: boolean
   detalle: DocumentoSalidaDetalle[]
+  /** Avance de la recarga en planta externa (null en otros documentos). */
+  total_cilindros?: number | null
+  total_llegados?: number | null
+  total_con_comprobante?: number | null
+  compras?: DocumentoSalidaCompra[]
   referencias: DocumentoSalidaReferencia[]
 }
 
@@ -247,6 +279,9 @@ export interface DocumentoSalidaListItem {
   /** Líneas propias con cilindro / con producto (total_items las mezcla). */
   total_cilindros?: number
   total_productos?: number
+  /** Solo recarga en planta externa. */
+  total_llegados?: number | null
+  total_con_comprobante?: number | null
   fecha_creacion: string
 }
 
@@ -277,6 +312,8 @@ export interface DocumentoSalidaListFilters {
   fechaHasta?: string
   /** Solo órdenes sin actividad vigente (excluye BORRADOR/ANULADA). */
   sinActividadVigente?: boolean
+  /** Solo recargas en planta externa ya generadas. */
+  avanceRecarga?: AvanceRecargaFiltro
 }
 
 export interface CreateDocumentoSalidaPayload {
@@ -363,6 +400,13 @@ export interface FinalizarRecargaPayload {
   fechaPruebaHidrostatica?: string
   /** Ficha ICP con la que volvieron los cilindros (Fase 5). */
   idLoteProtocolo?: number
+  /** Cilindros que llegaron; sin enviar = todos los que siguen en planta. */
+  balones?: number[]
+  /** Gas con que llegó cada cilindro que aún no tiene comprobante. */
+  gasLlegados?: { idBalon: number; cantidad: number }[]
+  /** Guía de remisión con la que el proveedor los devolvió. */
+  serieGuiaIngreso?: string
+  numeroGuiaIngreso?: string
   guardarBalonesAlmacen?: boolean
   idUsuarioAuditoria?: number
 }

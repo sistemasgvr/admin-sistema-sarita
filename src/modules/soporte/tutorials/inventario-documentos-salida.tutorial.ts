@@ -32,6 +32,7 @@ export function createInventarioDocumentosSalidaTutorial(options: TutorialOption
         title: '3. Filtros',
         description: `${bulletList([
           ['Tipo', 'entrega, recarga en planta, traslado.'],
+          ['Recarga externa', 'faltan cilindros, falta comprobante o completas.'],
           ['Estado', 'borrador, generado, en retorno, cerrado, anulado.'],
           ['Almacén y cliente', 'de dónde salió y a quién.'],
           ['Emitido SUNAT', 'si ya tiene GRE aceptada.'],
@@ -55,7 +56,7 @@ export function createInventarioDocumentosSalidaTutorial(options: TutorialOption
       popover: {
         title: '5. Listado',
         description:
-          'Número, tipo, estado del ciclo, estado SUNAT, fecha, cliente o destinatario, almacén y cantidad de ítems.',
+          'Número, tipo, estado del ciclo, avance de la recarga (cilindros que llegaron y con comprobante), estado SUNAT, fecha, cliente o destinatario, almacén y cantidad de ítems.',
         side: 'top',
         align: 'start',
       },
@@ -73,7 +74,7 @@ export function createInventarioDocumentosSalidaTutorial(options: TutorialOption
         title: '7. Acciones',
         description: `${bulletList([
           ['Generar', 'confirma el borrador y descuenta el stock.'],
-          ['Registrar retorno', 'en recargas: cilindros que vuelven de planta, con pesaje.'],
+          ['Registrar ingreso de cilindros', 'en recargas: marca los que volvieron de planta e indica cuánto gas trae cada uno sin comprobante; se repite hasta que lleguen todos.'],
           ['Datos de traslado / Dirección', 'transportista, vehículo y punto de llegada para la guía.'],
           ['Convertir a GRE / Emitir a SUNAT', 'genera y envía la guía de remisión electrónica.'],
           ['Descargar PDF', 'imprime el documento.'],

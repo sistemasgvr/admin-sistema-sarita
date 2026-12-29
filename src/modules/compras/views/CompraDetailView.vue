@@ -90,8 +90,11 @@
         >
           Gas ingresado por retorno de planta
         </AppBadge>
+        <AppBadge v-else-if="cabecera?.gas_retorno_planta === 'PARCIAL'" color="warning" size="sm">
+          Gas ingresado en parte: faltan cilindros por llegar
+        </AppBadge>
         <AppBadge v-else-if="cabecera?.gas_retorno_planta === 'PENDIENTE'" color="warning" size="sm">
-          Gas pendiente: falta registrar retorno
+          Gas pendiente: los cilindros aún no llegan
         </AppBadge>
         <AppBadge v-else-if="cabecera" color="neutral" size="sm">
           Sin mov. inventario producto
@@ -342,7 +345,8 @@
 
         <RecargaPlantaBalonesCard
           :id-recarga-planta="cabecera?.id_recarga_planta ?? null"
-          :numero="cabecera?.numero_recarga_planta"
+          :id-compra="cabecera?.id ?? null"
+          :editable="canEdit && cabecera?.estado === 1"
         />
 
         <div
@@ -352,8 +356,9 @@
           El retorno de cilindros genera
           <strong>nuevos movimientos</strong> en el historial del balón
           (<code class="text-xs">ENTRADA_PLANTA_EXTERNA</code>), no reemplaza los de salida.
-          Anular esta compra <strong>no deshace el retorno</strong>: desvincula la orden y
-          el gas ingresado vuelve a lo declarado en ella hasta que se registre otra factura.
+          Anular esta compra <strong>no deshace el retorno</strong>: libera solo sus cilindros y
+          quedan como «Falta comprobante» hasta que otra factura los cubra. El gas de los que llegaron
+          antes de esta compra no se mueve.
         </div>
 
         <DetailSectionCard title="Detalle de productos" :icon="ICONS.clipboardList" :full-width="true">

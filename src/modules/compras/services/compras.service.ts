@@ -42,6 +42,10 @@ export const comprasService = {
     return apiPost<RegistrarBalonesCompraResult>(`/compras/${id}/balones`, payload)
   },
 
+  asignarCilindros(id: number, balones: number[]) {
+    return apiPatch<Compra>(`/compras/${id}/cilindros`, { balones })
+  },
+
   crearDetalle(id: number, payload: CreateCompraDetalleLineaPayload) {
     return apiPost<Compra>(`/compras/${id}/detalle`, payload)
   },

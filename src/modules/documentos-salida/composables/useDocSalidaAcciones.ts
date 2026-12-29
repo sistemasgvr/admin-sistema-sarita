@@ -24,6 +24,10 @@ export interface DocSalidaAccionesFuente {
   retorno_fisico?: boolean | null
   fecha_llegada_almacen?: string | null
   id_comprobante_compra?: number | null
+  /** Recarga en planta externa: puede volver y facturarse por partes. */
+  total_cilindros?: number | null
+  total_llegados?: number | null
+  total_con_comprobante?: number | null
   /**
    * SUNAT exige número de documento de quien recibe. La API lo busca en este
    * orden (destinatario → cliente → proveedor, y el proveedor primero en
@@ -96,16 +100,33 @@ export function useDocSalidaAcciones(documento: Ref<DocSalidaAccionesFuente | nu
     () => !anulada.value && !emitido.value && puedeEditar.value,
   )
 
-  /** El retorno físico ya se registró: los cilindros y el gas están en almacén. */
-  const retornoRegistrado = computed(() => Boolean(documento.value?.retorno_fisico))
+  /** Ya ingresaron todos los cilindros: no queda ninguno en planta. */
+  const retornoRegistrado = computed(() => {
+    const doc = documento.value
+    if (doc?.total_llegados == null) return Boolean(doc?.retorno_fisico)
+    return doc.total_llegados >= (doc.total_cilindros ?? 0)
+  })
 
-  /** La factura del proveedor ya está vinculada a la orden. */
-  const tieneCompraVinculada = computed(() => Boolean(documento.value?.id_comprobante_compra))
+  /** Al menos una factura del proveedor está vinculada a la orden. */
+  const tieneCompraVinculada = computed(
+    () =>
+      Boolean(documento.value?.id_comprobante_compra) ||
+      (documento.value?.total_con_comprobante ?? 0) > 0,
+  )
+
+  /** Queda algún cilindro sin comprobante: la orden admite otra compra. */
+  const puedeRegistrarCompra = computed(
+    () =>
+      esPlantaExterna.value &&
+      (estado.value === 'GENERADA' || estado.value === 'EMITIDA_SUNAT') &&
+      (documento.value?.total_con_comprobante ?? 0) < (documento.value?.total_cilindros ?? 0) &&
+      authStore.hasPermission(PermisoBanderas.COMPRAS_CREAR),
+  )
 
   /**
    * Solo hay retorno cuando hubo salida: en borrador el inventario no se movió
-   * y los cilindros nunca fueron a planta (la API también lo rechaza). Y solo
-   * se registra una vez: repetirlo duplicaba el ingreso de envases y gas.
+   * y los cilindros nunca fueron a planta (la API también lo rechaza). Se
+   * repite mientras quede algún cilindro en planta: cada uno ingresa una vez.
    */
   const puedeRegistrarRetorno = computed(
     () =>
@@ -214,7 +235,7 @@ export function useDocSalidaAcciones(documento: Ref<DocSalidaAccionesFuente | nu
     { key: 'generar', label: 'Generar', icon: ICONS.check, hidden: !puedeGenerar.value },
     {
       key: 'retorno',
-      label: 'Registrar retorno',
+      label: 'Registrar ingreso de cilindros',
       icon: ICONS.arrowDownToLine,
       hidden: !puedeRegistrarRetorno.value,
     },
@@ -284,6 +305,7 @@ export function useDocSalidaAcciones(documento: Ref<DocSalidaAccionesFuente | nu
     puedeGenerar,
     puedeEditarDatos,
     puedeRegistrarRetorno,
+    puedeRegistrarCompra,
     puedeConvertirGre,
     envioEnCurso,
     destinatarioDocumentado,

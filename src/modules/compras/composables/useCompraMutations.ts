@@ -38,6 +38,7 @@ export function useCreateCompraMutation() {
       // retorno): el documento de salida cambia y su caché quedaba vieja.
       queryClient.invalidateQueries({ queryKey: documentosSalidaQueryKeys.all })
       invalidarInventario(queryClient)
+      queryClient.invalidateQueries({ queryKey: balonesQueryKeys.all })
       void invalidateCajaQueries(queryClient)
       toastSuccess('Comprobante de compra registrado')
     },
@@ -83,6 +84,25 @@ export function useRegistrarBalonesCompraMutation() {
     },
     onError: (error) => {
       toastApiError(error, 'No se pudieron registrar los cilindros comprados')
+    },
+  })
+}
+
+/** Corrige qué cilindros de la orden de recarga cubre la compra. */
+export function useAsignarCilindrosMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, balones }: { id: number; balones: number[] }) =>
+      comprasService.asignarCilindros(id, balones),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: comprasQueryKeys.all })
+      queryClient.invalidateQueries({ queryKey: documentosSalidaQueryKeys.all })
+      invalidarInventario(queryClient)
+      toastSuccess('Cilindros de la compra actualizados')
+    },
+    onError: (error) => {
+      toastApiError(error, 'No se pudieron actualizar los cilindros')
     },
   })
 }

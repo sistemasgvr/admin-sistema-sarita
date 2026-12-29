@@ -71,7 +71,7 @@ export interface CompraCabecera {
   id_recarga_planta: number | null
   numero_recarga_planta: string | null
   tiene_movimientos_inventario: boolean
-  gas_retorno_planta?: 'INGRESADO' | 'PENDIENTE' | null
+  gas_retorno_planta?: 'INGRESADO' | 'PARCIAL' | 'PENDIENTE' | null
   puede_modificarse_parcial: boolean
   fecha_creacion: string | null
   fecha_modificacion: string | null
@@ -94,6 +94,10 @@ export interface CompraDetalle {
   afecta_stock: boolean
   /** Del producto: un gas admite cantidades fraccionadas aunque su U.M. sea UNID. */
   es_gas?: boolean
+  /** Recarga en planta: gas que ya entró al stock al llegar sus cilindros sin comprobante. */
+  gas_ya_ingresado?: number | null
+  /** Todo su gas ya había ingresado: la cantidad no se puede cambiar ni quitar la línea. */
+  cantidad_bloqueada?: boolean
   id_clasificacion_gasto: number | null
   clasificacion_gasto: string | null
   id_estado_pago: number | null
@@ -170,11 +174,16 @@ export interface CreateCompraPayload {
   idComprobanteReferencia?: number
   idRecargaPlanta?: number
   /**
-   * Si true y hay idRecargaPlanta: registra el retorno de los cilindros
-   * (ENTRADA_PLANTA_EXTERNA). Si la orden ya tiene retorno registrado se
-   * ignora: la compra solo se vincula y el gas se ajusta a lo facturado.
+   * Si true y hay idRecargaPlanta: registra el ingreso de los cilindros de
+   * balonesLlegados (ENTRADA_PLANTA_EXTERNA).
    */
   guardarBalonesAlmacen?: boolean
+  /** Cilindros de la orden que cubre este comprobante. */
+  balonesCubiertos?: number[]
+  /** Cilindros que llegaron, estén o no en el comprobante. */
+  balonesLlegados?: number[]
+  /** Gas con que llegó cada cilindro que no está en este comprobante. */
+  gasLlegados?: { idBalon: number; cantidad: number }[]
   fechaLlegadaAlmacen?: string
   lote?: string
   fechaVencimientoLote?: string
@@ -264,8 +273,18 @@ export interface CompraLineaForm {
   presentacion?: string | null
   /** Snapshot UI: si el producto genera ingreso al registrar la compra */
   afectaStock?: boolean
-  /** Suma de capacidades de los cilindros de la orden que cargan este gas (tope de lo que ingresa). */
+  /** Suma de capacidades de los cilindros de la orden que cargan este gas. */
   capacidadRecarga?: number
+  /** Máximo que puede llevar la línea: lo ya ingresado más la capacidad de los demás cilindros. */
+  topeRecarga?: number
+  /** Cantidad propuesta: lo anotado al llegar o, si no hay, la capacidad. */
+  sugeridaRecarga?: number
+  /** Gas de estos cilindros que ya entró al stock cuando llegaron sin comprobante. */
+  yaIngresadoRecarga?: number
+  /** Cuántos de los cilindros tienen ese gas ya ingresado. */
+  cilindrosYaIngresados?: number
+  /** Todos ya habían ingresado: la cantidad no se puede cambiar. */
+  cantidadBloqueada?: boolean
   /** Cilindros de la orden de recarga que alimentan esta línea de gas. */
   cilindrosRecarga?: number
   /** Tipos de balón que cargan este gas (badge estilo DocSalida). */
