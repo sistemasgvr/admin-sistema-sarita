@@ -356,9 +356,9 @@
           El retorno de cilindros genera
           <strong>nuevos movimientos</strong> en el historial del balón
           (<code class="text-xs">ENTRADA_PLANTA_EXTERNA</code>), no reemplaza los de salida.
-          Anular esta compra <strong>no deshace el retorno</strong>: libera solo sus cilindros y
-          quedan como «Falta comprobante» hasta que otra factura los cubra. El gas de los que llegaron
-          antes de esta compra no se mueve.
+          Anular esta compra <strong>retira lo que ingresó con ella</strong>: los cilindros que llegaron
+          con esta compra vuelven a la planta y su gas sale del stock. Se queda lo que ingresó desde la
+          guía. Si algún cilindro ya tuvo otro movimiento, no se puede anular.
         </div>
 
         <DetailSectionCard title="Detalle de productos" :icon="ICONS.clipboardList" :full-width="true">
